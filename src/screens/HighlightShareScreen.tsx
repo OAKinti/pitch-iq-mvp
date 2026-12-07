@@ -1,36 +1,31 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { HudButton, HudPanel, NavBackButton, OvrSticker, ScreenFrame, SectionLabel } from '../components';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Share, StyleSheet, Text } from 'react-native';
+import { HudButton, HudPanel, NavBackButton, OvrSticker, ScreenFrame } from '../components';
 import { useAppState } from '../state/AppStateContext';
 import { selectPeakStreakWindow } from '../domain';
-import {
-  INSTAGRAM_EXPORT_SPEC,
-  STICKER_SPEC,
-  buildHighlightClipArgs,
-  getShareConfig,
-  toFfmpegCommand,
-} from '../services';
-import type { DrillResult, HighlightWindow, ShareTarget } from '../types/contracts';
-import { borders, colors, radii, spacing, typography } from '../theme/tokens';
+import type { Badge, DrillResult, HighlightWindow, OvrResult, PlayerPosition } from '../types/contracts';
+import { colors, spacing, typography } from '../theme/tokens';
 
-const INPUT_PATH = 'PitchIQ Drill.mp4';
-const OUTPUT_PATH = 'PitchIQ Highlight.mp4';
 const MS_PER_SECOND = 1000;
+const MAX_SHARE_BADGES = 2;
 
-const TARGETS: readonly { id: ShareTarget; label: string }[] = [
-  { id: 'instagram_stories', label: 'Instagram Stories' },
-  { id: 'instagram_reels', label: 'Instagram Reels' },
-  { id: 'tiktok', label: 'TikTok' },
-];
+export interface ShareMessageInput {
+  readonly ovr: OvrResult | null;
+  readonly badges: readonly Badge[];
+  readonly position?: PlayerPosition;
+}
 
-const SPEC_CHIPS: readonly string[] = [
-  'H.264',
-  'AAC',
-  INSTAGRAM_EXPORT_SPEC.pixelFormat,
-  'progressive',
-  '+faststart',
-  `sticker ${STICKER_SPEC.width}×${STICKER_SPEC.height} PNG`,
-];
+export function buildShareMessage({ ovr, badges, position }: ShareMessageInput): string {
+  if (!ovr) {
+    return 'Think you can beat it? Join my squad on PitchIQ.';
+  }
+  const pos = ovr.position ?? position;
+  const metaParts = [ovr.band, pos].filter(Boolean);
+  const meta = metaParts.length > 0 ? ` (${metaParts.join(' · ')})` : '';
+  const topBadges = badges.slice(0, MAX_SHARE_BADGES).map((b) => b.label);
+  const badgeSection = topBadges.length > 0 ? ` Badges: ${topBadges.join(', ')}.` : '';
+  return `My PitchIQ OVR is ${ovr.ovr}${meta}.${badgeSection} Think you can beat it? Join my squad on PitchIQ.`;
+}
 
 function windowFor(result: DrillResult): HighlightWindow {
   const m = result.metrics;
@@ -43,28 +38,34 @@ function windowFor(result: DrillResult): HighlightWindow {
 const seconds = (ms: number): string => (ms / MS_PER_SECOND).toFixed(1);
 
 export function HighlightShareScreen() {
-  const { results, ovr, badges, ageBracket } = useAppState();
-  const [pressed, setPressed] = useState<ShareTarget | null>(null);
+  const { results, ovr, badges, ageBracket, position } = useAppState();
+  const [shared, setShared] = useState(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const latest = results.length > 0 ? results[results.length - 1] : undefined;
-  const config = useMemo(() => getShareConfig(), []);
   const locked = ageBracket === null || ageBracket === 'under_13';
-  const nativeConfigured = (target: ShareTarget): boolean =>
-    target === 'tiktok' ? config.tiktokClientKey !== null : config.facebookAppId !== null;
-
   const window = useMemo(() => (latest ? windowFor(latest) : null), [latest]);
-  const command = useMemo(
-    () =>
-      window
-        ? toFfmpegCommand(buildHighlightClipArgs({ inputPath: INPUT_PATH, outputPath: OUTPUT_PATH, window }))
-        : '',
-    [window],
-  );
 
-  const share = (target: ShareTarget) => {
-    if (locked) return;
-    setPressed(target);
+  const shareCard = async () => {
+    if (locked || !latest || !ovr) return;
+    setShared(false);
+    try {
+      const message = buildShareMessage({ ovr, badges, position });
+      const outcome = await Share.share({ message });
+      if (outcome.action === Share.sharedAction && mounted.current) {
+        setShared(true);
+      }
+    } catch {
+      // Ignore native share sheet errors/cancellations.
+    }
   };
-  const pressedLabel = TARGETS.find((t) => t.id === pressed)?.label ?? '';
 
   return (
     <ScreenFrame testID="screen-highlight" kicker="Highlight export" title="Share your best streak">
@@ -74,30 +75,13 @@ export function HighlightShareScreen() {
           No drill yet. Finish a drill to generate a highlight window.
         </Text>
       ) : (
-        <>
-          <HudPanel title="Peak window" accent>
-            <Text testID="highlight-window" style={styles.window}>
-              {`${seconds(window.startMs)}s – ${seconds(window.endMs)}s · ${window.eventCount} ${
-                latest.drillType === 'ball_mastery' ? 'touches' : 'legs'
-              }`}
-            </Text>
-          </HudPanel>
-
-          <HudPanel title="Clip command">
-            <View style={styles.codeBlock}>
-              <Text testID="ffmpeg-command" style={styles.code} selectable>
-                {command}
-              </Text>
-            </View>
-            <View style={styles.chips}>
-              {SPEC_CHIPS.map((c) => (
-                <View key={c} style={styles.chip}>
-                  <Text style={styles.chipText}>{c.toUpperCase()}</Text>
-                </View>
-              ))}
-            </View>
-          </HudPanel>
-        </>
+        <HudPanel title="Peak window" accent>
+          <Text testID="highlight-window" style={styles.window}>
+            {`Peak streak ${seconds(window.startMs)} s – ${seconds(window.endMs)} s · ${window.eventCount} ${
+              latest.drillType === 'ball_mastery' ? 'touches' : 'legs'
+            }`}
+          </Text>
+        </HudPanel>
       )}
 
       {ovr ? (
@@ -106,30 +90,23 @@ export function HighlightShareScreen() {
         </HudPanel>
       ) : null}
 
-      <HudPanel title="Share to">
-        {TARGETS.map((t) => (
-          <HudButton
-            key={t.id}
-            testID={`share-${t.id}`}
-            label={t.label}
-            variant={t.id === 'instagram_stories' ? 'primary' : 'secondary'}
-            onPress={() => share(t.id)}
-            disabled={!latest || locked}
-          />
-        ))}
+      <HudPanel title="Share">
+        <HudButton
+          testID="share-card"
+          label="Share my card"
+          variant="primary"
+          onPress={() => void shareCard()}
+          disabled={!latest || !ovr || locked}
+        />
         {locked ? (
           <Text testID="share-age-locked" style={styles.body}>
             Sharing is off for under-13 profiles.
           </Text>
         ) : null}
-        {pressed ? (
-          <View testID="share-summary" style={styles.summary}>
-            <SectionLabel text={`Prepared · ${pressedLabel}`} tone="telemetry" />
-            <Text style={styles.code}>
-              {nativeConfigured(pressed) ? 'native handoff configured' : 'OS share sheet fallback'}
-            </Text>
-            <Text style={styles.body}>Native handoff ships Day 6 (dev build)</Text>
-          </View>
+        {shared ? (
+          <Text testID="share-done" style={styles.done}>
+            Shared
+          </Text>
         ) : null}
       </HudPanel>
     </ScreenFrame>
@@ -145,32 +122,10 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.bold,
     ...typography.tabular,
   },
-  codeBlock: {
-    backgroundColor: colors.surface,
-    borderWidth: borders.hairline,
-    borderColor: colors.border,
-    borderRadius: radii.sm,
-    padding: spacing.md,
-  },
-  code: {
+  done: {
     color: colors.telemetry,
     fontFamily: typography.family.mono,
     fontSize: typography.size.caption,
-    lineHeight: typography.size.caption * typography.lineHeight.normal,
+    marginTop: spacing.xs,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    borderWidth: borders.hairline,
-    borderColor: colors.borderStrong,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  chipText: {
-    color: colors.textSecondary,
-    fontFamily: typography.family.mono,
-    fontSize: typography.size.micro,
-    letterSpacing: typography.letterSpacing.wide,
-  },
-  summary: { gap: spacing.xs },
 });

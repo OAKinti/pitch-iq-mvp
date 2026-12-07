@@ -49,7 +49,7 @@ describe('Maestro flows are statically sound (UI-1)', () => {
     ])
       expect(flows).toContain(f);
     expect(literals.size).toBeGreaterThan(30);
-    expect(prefixes.has('share-')).toBe(true);
+    expect(literals.has('share-card')).toBe(true);
   });
 
   it.each(flows)('%s uses the app id and only resolvable testIDs', (name) => {
@@ -67,8 +67,8 @@ describe('Maestro flows are statically sound (UI-1)', () => {
   const requires: Record<string, { assert: string[]; tap?: string[] }> = {
     'pose-telemetry.yaml': { assert: ['skeleton-overlay', 'telemetry-fps', 'pose-source'] },
     'sticker-share.yaml': {
-      assert: ['ovr-sticker', 'share-summary'],
-      tap: ['share-instagram_stories'],
+      assert: ['ovr-sticker', 'share-card'],
+      tap: ['share-card'],
     },
     'under13-share-locked.yaml': { assert: ['share-age-locked'] },
   };

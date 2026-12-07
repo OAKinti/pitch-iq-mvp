@@ -84,8 +84,4 @@ name: PitchIQ MVP smoke
 - assertVisible:
     id: highlight-window
 - assertVisible:
-    id: ffmpeg-command
-- assertVisible:
-    id: share-instagram_stories
-- assertVisible:
-    id: share-tiktok
+    id: share-card
