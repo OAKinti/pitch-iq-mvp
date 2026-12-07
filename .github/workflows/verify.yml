@@ -1,0 +1,55 @@
+# Zero-secret CI: Demo Mode only. Deploys stay manual from the workstation.
+name: verify
+
+on:
+  push:
+    branches:
+      - main
+      - 'claude/**'
+      - 'feat/**'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run verify suite
+        run: npm run verify
+        env:
+          EXPO_PUBLIC_DEMO_MODE: 'true'
+          CI: 'true'
+
+      - name: Test hooks
+        run: npm run test:hooks
+
+      - name: Test database migrations and policies
+        run: npm run test:db
+        continue-on-error: false
+
+      - name: Upload coverage on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
