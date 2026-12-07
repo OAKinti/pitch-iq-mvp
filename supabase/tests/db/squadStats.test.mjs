@@ -167,3 +167,12 @@ test('squad_activity: an unverified under-13 drill sends no signal', async () =>
   const after = (await activity(owner, squad))[0];
   assert.equal(new Date(after.bumped_at).getTime(), new Date(before.bumped_at).getTime());
 });
+
+test('migration 010: the drill trigger upserts squad_activity rows in group_id order (no deadlock)', async () => {
+  const def = (
+    await db.query(
+      `select pg_get_functiondef('public.squad_activity_on_drill()'::regprocedure) as d`,
+    )
+  ).rows[0].d;
+  assert.match(def, /order by m\.group_id/i);
+});

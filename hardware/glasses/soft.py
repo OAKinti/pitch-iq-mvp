@@ -572,7 +572,8 @@ def gate(spec, S, meshes, light, phi, flat_pts):
         arm_thickness_mm=dict(root=P.SOFT_ARM_T0, rear=P.SOFT_ARM_T1,
                               measured_max_lateral_extent_s_gt_20=round(float(n_f[arm_sel].max() - n_f[arm_sel].min()), 2)),
     )
-    ok_parts = all(r["is_valid"] and r["mesh_watertight"] and r["volume_mm3"] > 0 for r in res["parts"].values())
+    ok_parts = all(r["is_valid"] and r["n_solids"] == 1 and r["mesh_watertight"] and r["volume_mm3"] > 0
+                   for r in res["parts"].values())
     ok_bed = all(r.get("fits_220", True) and r.get("z_le_60", True) for r in res["parts"].values())
     ok_int = all(v < 1e-3 for v in res["interference_mm3"].values())
     ok_strap = res["soft"]["strap_anchor"]["ok"]
