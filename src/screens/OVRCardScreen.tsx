@@ -96,6 +96,8 @@ export function OVRCardScreen() {
         ))}
       </HudPanel>
 
+      <HudButton testID="ovr-frames" label="Gear up: PitchIQ Frames" variant="secondary" onPress={() => nav.navigate('Frames')} />
+
       <HudPanel title="Coach debrief">
         <Text testID="debrief-text" style={styles.body}>
           {debrief ? debrief.text : 'Coach is reviewing your session…'}
