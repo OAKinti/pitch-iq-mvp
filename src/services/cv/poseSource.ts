@@ -182,6 +182,7 @@ export function createMediapipePoseSource(clock: PoseClock = defaultClock): Pose
 
 export function selectPoseSource(opts: {
   simulate: boolean;
+  film?: boolean;
   consentGranted: boolean;
   liveAllowed: boolean;
   nativeAvailable: boolean;
@@ -191,6 +192,9 @@ export function selectPoseSource(opts: {
 }):
   { ok: true; provider: PoseSourceProvider } | { ok: false; reason: PoseSourceUnavailableReason } {
   if (!opts.consentGranted) return { ok: false, reason: 'consent_missing' };
+  if (opts.film) {
+    return { ok: true, provider: createMediapipePoseSource(opts.clock) };
+  }
   if (opts.simulate) {
     const mockOpts: MockPoseOptions =
       opts.seed === undefined
