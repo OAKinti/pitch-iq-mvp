@@ -431,7 +431,8 @@ export function AppStateProvider({
         if (res.ok) {
           // Persist the joined squad so a restart reopens it, not the player's own solo squad.
           joinedRef.current = true;
-          await squadStore.save({ id: res.groupId, userId: uid });
+          // Best-effort: the server join already succeeded, so a storage failure must not hide it.
+          await squadStore.save({ id: res.groupId, userId: uid }).catch(() => undefined);
           if (mounted.current) setGroupId(res.groupId);
         }
         notice = { seq, ok: res.ok, reason, text: joinNoticeText(reason) };
@@ -466,7 +467,8 @@ export function AppStateProvider({
         }
         // An invite join that landed first owns the persisted squad; never overwrite it.
         if (joinedRef.current) return;
-        void squadStore.save({ id: res.groupId, userId: uid });
+        // Awaited inside the serial queue so a later invite-join's save always lands last.
+        await squadStore.save({ id: res.groupId, userId: uid }).catch(() => undefined);
         if (mounted.current) setGroupId(res.groupId);
       });
     });

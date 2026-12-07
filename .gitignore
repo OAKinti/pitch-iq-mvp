@@ -62,3 +62,7 @@ hardware/glasses/exports/**/*.dxf
 hardware/glasses/exports/**/*.pdf
 hardware/glasses/renders/**/*.png
 !hardware/glasses/renders/range/contact_sheet.png
+
+# Raw owner footage (large binaries; never audited or committed)
+demo/footage/
+scripts/.models/

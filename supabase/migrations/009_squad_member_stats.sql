@@ -79,6 +79,7 @@ begin
   end if;
   insert into public.squad_activity (group_id, bumped_at)
   select m.group_id, now() from public.group_members m where m.user_id = new.user_id
+  order by m.group_id -- deterministic lock order: concurrent drills sharing squads cannot deadlock
   on conflict (group_id) do update set bumped_at = excluded.bumped_at;
   return null;
 end $$;

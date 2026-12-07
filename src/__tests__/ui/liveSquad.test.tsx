@@ -340,4 +340,53 @@ describe('accepted invite is the persisted squad (DD-FX #5)', () => {
     expect(app.groupId).toBe('squad-friend');
     expect(await squadStore.load()).toEqual({ id: 'squad-friend', userId: 'uid-1' });
   });
+
+  it('a slow bootstrap save finishes before a queued invite join saves, so the joined squad wins', async () => {
+    const { repo } = liveRepo();
+    jest.spyOn(repo, 'joinGroupByInvite').mockResolvedValue({ ok: true, groupId: 'squad-friend' });
+    const inner = createSquadStore(createMemoryStorage());
+    let releaseFirstSave: () => void = () => undefined;
+    const firstSaveGate = new Promise<void>((r) => {
+      releaseFirstSave = r;
+    });
+    let saves = 0;
+    const squadStore = {
+      load: inner.load,
+      save: async (squad: { id: string; userId: string }) => {
+        saves += 1;
+        if (saves === 1) await firstSaveGate; // the bootstrap's write is slow
+        return inner.save(squad);
+      },
+    };
+    await mount({ config: LIVE, repository: repo, auth: auth('uid-1'), squadStore, initial: onboarded });
+    await settle();
+    expect(repo.createDemoSquad).toHaveBeenCalledTimes(1);
+    await act(async () => app.joinFromInvite(CODE));
+    await act(async () => app.acceptPendingInvite());
+    await settle();
+    await act(async () => releaseFirstSave());
+    await settle();
+    expect(app.groupId).toBe('squad-friend');
+    expect(await inner.load()).toEqual({ id: 'squad-friend', userId: 'uid-1' });
+  });
+
+  it('a storage failure after a successful server join still opens the joined squad', async () => {
+    const { repo } = liveRepo();
+    jest.spyOn(repo, 'joinGroupByInvite').mockResolvedValue({ ok: true, groupId: 'squad-friend' });
+    const inner = createSquadStore(createMemoryStorage());
+    const squadStore = {
+      load: inner.load,
+      save: async (squad: { id: string; userId: string }) => {
+        if (squad.id === 'squad-friend') throw new Error('disk full');
+        return inner.save(squad);
+      },
+    };
+    await mount({ config: LIVE, repository: repo, auth: auth('uid-1'), squadStore, initial: onboarded });
+    await settle();
+    await act(async () => app.joinFromInvite(CODE));
+    await act(async () => app.acceptPendingInvite());
+    await settle();
+    expect(app.groupId).toBe('squad-friend');
+    expect(app.joinNotice?.ok).toBe(true);
+  });
 });
