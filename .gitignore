@@ -56,3 +56,5 @@ Thumbs.db
 hardware/glasses/__pycache__/
 hardware/glasses/exports/range/*/_render_meshes/
 hardware/glasses/exports/range/*/assembly.step
+hardware/glasses/exports/**/*.stl
+hardware/glasses/exports/**/*.step
