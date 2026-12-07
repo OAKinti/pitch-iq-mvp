@@ -168,20 +168,18 @@ export class DemoRepository implements PitchIqRepository {
   }
 }
 
-interface MemberRow {
+/** One row of squad_member_stats (migration 009). */
+interface MemberStatRow {
   user_id: string;
   display_name: string | null;
+  best_ovr: number | string | null;
+  active_days: string[] | null;
 }
 interface BotRow {
   bot_id: string;
   display_name: string;
   best_ovr: number | string;
   active_days: string[] | null;
-}
-interface ResultRow {
-  user_id: string;
-  ovr: number | string;
-  submitted_at: string;
 }
 
 export class SupabaseRepository implements PitchIqRepository {
@@ -245,29 +243,18 @@ export class SupabaseRepository implements PitchIqRepository {
   }
 
   async listGroupMembers(groupId: string): Promise<GroupMemberStat[]> {
-    // Names come from the members-only RPC (migration 007): co-members never read profile rows,
-    // and an unverified under-13 is returned as 'Player'.
-    const membersRes = await this.client.rpc('squad_member_names', { p_group_id: groupId });
-    if (membersRes.error) throw new Error(`listGroupMembers failed: ${membersRes.error.message}`);
-    const rows = (membersRes.data ?? []) as unknown as MemberRow[];
-
-    const resultsRes = await this.client
-      .from('group_session_results')
-      .select('user_id, ovr, submitted_at, group_sessions!inner(group_id)')
-      .eq('group_sessions.group_id', groupId);
-    if (resultsRes.error) throw new Error(`listGroupMembers failed: ${resultsRes.error.message}`);
-    const results = (resultsRes.data ?? []) as unknown as ResultRow[];
-
-    const stats = rows.map((row) => {
-      const mine = results.filter((r) => r.user_id === row.user_id);
-      const days = new Set(mine.map((r) => r.submitted_at.slice(0, 10)));
-      return {
-        userId: row.user_id,
-        displayName: row.display_name || 'Player',
-        bestOvr: mine.reduce((best, r) => Math.max(best, Number(r.ovr)), 0),
-        activeDays: [...days].sort(),
-      };
-    });
+    // One members-only RPC (migration 009) derives every member's row from their saved drill_sessions:
+    // name (an unverified under-13 is 'Player', their stats hidden), best OVR, active UTC days in the
+    // trailing 90 days. Co-members never read profile or drill rows directly.
+    const res = await this.client.rpc('squad_member_stats', { p_group_id: groupId });
+    if (res.error) throw new Error(`listGroupMembers failed: ${res.error.message}`);
+    const rows = (res.data ?? []) as unknown as MemberStatRow[];
+    const stats: GroupMemberStat[] = rows.map((row) => ({
+      userId: row.user_id,
+      displayName: row.display_name || 'Player',
+      bestOvr: Number(row.best_ovr ?? 0),
+      activeDays: [...(row.active_days ?? [])].sort(),
+    }));
     // Rival bots (migration 008): fixed fictional rows from a members-only RPC. Best effort: a missing
     // RPC (older server) must not break the real leaderboard.
     try {
@@ -308,7 +295,9 @@ export class SupabaseRepository implements PitchIqRepository {
       .channel(`group:${groupId}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'group_session_results' },
+        // squad_activity (migration 009) is bumped by a trigger whenever a member saves a drill or joins;
+        // RLS lets only members receive it.
+        { event: '*', schema: 'public', table: 'squad_activity', filter: `group_id=eq.${groupId}` },
         // Payload is a trigger only, never data (SEC-12).
         () => refresh(),
       )

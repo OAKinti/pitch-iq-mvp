@@ -422,15 +422,17 @@ export function AppStateProvider({
     if (!code || !onboardedRef.current) return;
     pendingRef.current = null;
     setPendingInvite(null);
-    enqueue('invite-join', async () => {
+    enqueue('invite-join', async (uid) => {
       let notice: JoinNotice;
       const seq = ++joinSeq.current;
       try {
         const res = await repository.joinGroupByInvite(code);
         const reason: JoinNoticeReason = res.ok ? 'joined' : res.reason;
-        if (res.ok && mounted.current) {
+        if (res.ok) {
+          // Persist the joined squad so a restart reopens it, not the player's own solo squad.
           joinedRef.current = true;
-          setGroupId(res.groupId);
+          await squadStore.save({ id: res.groupId, userId: uid });
+          if (mounted.current) setGroupId(res.groupId);
         }
         notice = { seq, ok: res.ok, reason, text: joinNoticeText(reason) };
       } catch {
@@ -438,7 +440,7 @@ export function AppStateProvider({
       }
       if (mounted.current) setJoinNotice(notice);
     });
-  }, [enqueue, repository]);
+  }, [enqueue, repository, squadStore]);
 
   // ---- Live-mode squad (DD-S3): after the anonymous session and the profile row exist, make sure the
   // player owns a real squad (seeded with rival bots) and remember its id. Under-13 without verified
@@ -462,8 +464,10 @@ export function AppStateProvider({
           squadStarted.current = false; // retry on the next foreground / session change
           throw new Error('squad bootstrap failed');
         }
+        // An invite join that landed first owns the persisted squad; never overwrite it.
+        if (joinedRef.current) return;
         void squadStore.save({ id: res.groupId, userId: uid });
-        if (mounted.current && !joinedRef.current) setGroupId(res.groupId);
+        if (mounted.current) setGroupId(res.groupId);
       });
     });
   }, [config.demoMode, userId, ageBracket, hydrated, squadStore, repository, enqueue, squadTick]);

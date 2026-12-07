@@ -121,6 +121,28 @@ try {
         .join() === 'display_name,user_id',
     names.error?.message ?? `${(names.data ?? []).length} rows`,
   );
+  // Squad leaderboard (migration 009): a member's saved drill is what the squad sees.
+  const drill = await friend.c.from('drill_sessions').insert({
+    user_id: friend.id,
+    sport: 'soccer',
+    drill_type: 'ball_mastery',
+    started_at: new Date().toISOString(),
+    metrics: { smoke: true },
+    ovr: 71.5,
+  });
+  check('friend saves a drill (as saveDrillResult does)', !drill.error, drill.error?.message);
+  const stats = await owner.c.rpc('squad_member_stats', { p_group_id: groupId });
+  const fr = (stats.data ?? []).find((r) => r.user_id === friend.id);
+  check(
+    "squad_member_stats: the friend's drill shows for the owner",
+    Number(fr?.best_ovr) === 71.5 && (fr?.active_days ?? []).length === 1,
+    stats.error?.message ?? JSON.stringify(fr ?? null),
+  );
+  const outsiderStats = await kid.c.rpc('squad_member_stats', { p_group_id: groupId });
+  check(
+    'squad_member_stats: non-member refused',
+    /not_a_member/.test(outsiderStats.error?.message ?? ''),
+  );
   const peek = await owner.c.from('profiles').select('age_bracket').eq('id', friend.id);
   check('co-members cannot read each other’s profile rows', !peek.error && Array.isArray(peek.data) && peek.data.length === 0, peek.error?.message);
   const kidJoin = await kid.c.rpc('join_group_by_invite', { p_code: inv.data });

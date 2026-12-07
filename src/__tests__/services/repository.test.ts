@@ -94,10 +94,9 @@ function fakeClient(opts: { responses: Record<string, Resp> }) {
   };
   const client = {
     from: (t: string) => chain(t),
-    // Member list read goes through the squad_member_names RPC (migration 007).
-    rpc: (fn: string) => {
-      calls.push({ table: fn, op: 'rpc' });
-      return Promise.resolve(opts.responses[fn === 'squad_member_names' ? 'group_members' : fn] ?? { data: [], error: null });
+    rpc: (fn: string, args: unknown) => {
+      calls.push({ table: fn, op: 'rpc', arg: args });
+      return Promise.resolve(opts.responses[fn] ?? { data: [], error: null });
     },
     channel: jest.fn(() => channel),
     removeChannel,
@@ -138,28 +137,29 @@ describe('SupabaseRepository (fake client)', () => {
   });
 
   const okResponses: Record<string, Resp> = {
-    group_members: {
+    // squad_member_stats (migration 009): one row per member, derived server-side from drill_sessions.
+    squad_member_stats: {
       data: [
-        { user_id: 'a', display_name: 'Ann' },
-        { user_id: 'b', display_name: 'Bo' },
-        { user_id: 'c', display_name: null },
-      ],
-      error: null,
-    },
-    group_session_results: {
-      data: [
-        { user_id: 'a', ovr: '70.5', submitted_at: '2026-11-20T10:00:00Z' },
-        { user_id: 'a', ovr: 75, submitted_at: '2026-11-21T10:00:00Z' },
-        { user_id: 'a', ovr: 60, submitted_at: '2026-11-21T18:00:00Z' },
-        { user_id: 'b', ovr: 50, submitted_at: '2026-11-19T10:00:00Z' },
+        { user_id: 'b', display_name: 'Bo', best_ovr: 50, active_days: ['2026-11-19'] },
+        {
+          user_id: 'a',
+          display_name: 'Ann',
+          best_ovr: '75.0',
+          active_days: ['2026-11-21', '2026-11-20'],
+        },
+        { user_id: 'c', display_name: null, best_ovr: null, active_days: null },
       ],
       error: null,
     },
   };
 
-  it('aggregates group members, profiles and results', async () => {
-    const repo = new SupabaseRepository(fakeClient({ responses: okResponses }).client);
-    const members = await repo.listGroupMembers('g');
+  it('reads the squad_member_stats RPC for the group id (never group_session_results)', async () => {
+    const f = fakeClient({ responses: okResponses });
+    const members = await new SupabaseRepository(f.client).listGroupMembers('g-42');
+    expect(f.calls).toEqual([
+      { table: 'squad_member_stats', op: 'rpc', arg: { p_group_id: 'g-42' } },
+      { table: 'squad_bot_stats', op: 'rpc', arg: { p_group_id: 'g-42' } },
+    ]);
     expect(members).toEqual([
       { userId: 'a', displayName: 'Ann', bestOvr: 75, activeDays: ['2026-11-20', '2026-11-21'] },
       { userId: 'b', displayName: 'Bo', bestOvr: 50, activeDays: ['2026-11-19'] },
@@ -169,41 +169,24 @@ describe('SupabaseRepository (fake client)', () => {
 
   it('handles null data and errors in list', async () => {
     const empty = new SupabaseRepository(
-      fakeClient({ responses: { group_members: { data: null, error: null } } }).client,
+      fakeClient({ responses: { squad_member_stats: { data: null, error: null } } }).client,
     );
     expect(await empty.listGroupMembers('g')).toEqual([]);
     const e1 = new SupabaseRepository(
-      fakeClient({ responses: { group_members: { data: null, error: { message: 'm' } } } }).client,
+      fakeClient({ responses: { squad_member_stats: { data: null, error: { message: 'not_a_member' } } } })
+        .client,
     );
-    await expect(e1.listGroupMembers('g')).rejects.toThrow('m');
-    const e2 = new SupabaseRepository(
-      fakeClient({
-        responses: {
-          group_members: { data: [], error: null },
-          group_session_results: { data: null, error: { message: 'r' } },
-        },
-      }).client,
-    );
-    await expect(e2.listGroupMembers('g')).rejects.toThrow('r');
-    const noResults = new SupabaseRepository(
-      fakeClient({
-        responses: {
-          group_members: { data: [{ user_id: 'a', display_name: null }], error: null },
-          group_session_results: { data: null, error: null },
-        },
-      }).client,
-    );
-    expect(await noResults.listGroupMembers('g')).toHaveLength(1);
+    await expect(e1.listGroupMembers('g')).rejects.toThrow('listGroupMembers failed: not_a_member');
   });
 
-  it('subscribes to postgres_changes on group_session_results and cleans up', async () => {
+  it('subscribes to the squad_activity ping of this squad and cleans up', async () => {
     const f = fakeClient({ responses: okResponses });
     const repo = new SupabaseRepository(f.client);
     const onChange = jest.fn();
     const off = repo.subscribeToGroup('g', onChange);
     expect(f.channel.on).toHaveBeenCalledWith(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'group_session_results' },
+      { event: '*', schema: 'public', table: 'squad_activity', filter: 'group_id=eq.g' },
       expect.any(Function),
     );
     f.fire();
@@ -243,7 +226,7 @@ describe('SupabaseRepository (fake client)', () => {
   });
 
   it('swallows refresh errors in the subscription', async () => {
-    const f = fakeClient({ responses: { group_members: { data: null, error: { message: 'x' } } } });
+    const f = fakeClient({ responses: { squad_member_stats: { data: null, error: { message: 'x' } } } });
     const onChange = jest.fn();
     new SupabaseRepository(f.client).subscribeToGroup('g', onChange);
     f.fire();
@@ -490,8 +473,11 @@ describe('SupabaseRepository squad (DD-S3)', () => {
 
   it('listGroupMembers appends flagged bot rivals from squad_bot_stats', async () => {
     const rpc = jest.fn(async (fn: string) =>
-      fn === 'squad_member_names'
-        ? { data: [{ user_id: 'u1', display_name: 'Me' }], error: null }
+      fn === 'squad_member_stats'
+        ? {
+            data: [{ user_id: 'u1', display_name: 'Me', best_ovr: '64.0', active_days: ['2026-11-21'] }],
+            error: null,
+          }
         : {
             data: [
               { bot_id: 'b1', display_name: 'Maya', best_ovr: '78.4', active_days: ['2026-11-21', '2026-11-20'] },
@@ -499,13 +485,12 @@ describe('SupabaseRepository squad (DD-S3)', () => {
             error: null,
           },
     );
-    const results = { data: [], error: null };
-    const chain: Record<string, unknown> = {};
-    chain.select = () => chain;
-    chain.eq = () => Promise.resolve(results);
-    const repo = new SupabaseRepository(clientWith(rpc as unknown as jest.Mock, { from: () => chain }));
+    const repo = new SupabaseRepository(clientWith(rpc as unknown as jest.Mock));
     const members = await repo.listGroupMembers('g-1');
+    expect(rpc).toHaveBeenCalledWith('squad_member_stats', { p_group_id: 'g-1' });
+    expect(rpc).toHaveBeenCalledWith('squad_bot_stats', { p_group_id: 'g-1' });
     expect(members.map((m) => m.userId)).toEqual(['bot:b1', 'u1']);
+    expect(members[1]).toEqual({ userId: 'u1', displayName: 'Me', bestOvr: 64, activeDays: ['2026-11-21'] });
     expect(members[0]).toEqual({
       userId: 'bot:b1',
       displayName: 'Maya',
@@ -517,12 +502,9 @@ describe('SupabaseRepository squad (DD-S3)', () => {
   it('a failing bot RPC leaves the real leaderboard intact', async () => {
     const rpc = jest.fn(async (fn: string) => {
       if (fn === 'squad_bot_stats') throw new Error('missing');
-      return { data: [{ user_id: 'u1', display_name: 'Me' }], error: null };
+      return { data: [{ user_id: 'u1', display_name: 'Me', best_ovr: 0, active_days: [] }], error: null };
     });
-    const chain: Record<string, unknown> = {};
-    chain.select = () => chain;
-    chain.eq = () => Promise.resolve({ data: [], error: null });
-    const repo = new SupabaseRepository(clientWith(rpc as unknown as jest.Mock, { from: () => chain }));
+    const repo = new SupabaseRepository(clientWith(rpc as unknown as jest.Mock));
     expect((await repo.listGroupMembers('g-1')).map((m) => m.userId)).toEqual(['u1']);
   });
 });

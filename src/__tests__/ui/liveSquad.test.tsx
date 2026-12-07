@@ -1,18 +1,16 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { AppStateProvider, useAppState, type AppState } from '../../state/AppStateContext';
 import { DemoRepository, DEMO_GROUP_ID, DEMO_USER_ID, type AuthService } from '../../services';
-import type {
-  JoinResult,
-  PitchIqRepository,
-} from '../../services/supabase/repository';
+import { SupabaseRepository, type JoinResult } from '../../services/supabase/repository';
 import { createSquadStore } from '../../services/persist/squadStore';
 import { createLocalProfileStore, createMemoryStorage } from '../../services/persist/localProfile';
-import type { GroupMemberStat } from '../../types/contracts';
 import { AppNavigator } from '../../navigation/AppNavigator';
-import { fixedNow } from './helpers';
+import { createFakeRealtimeServer } from '../services/fakeRealtime';
+import { ovr } from '../services/fixtures';
+import { CAMERA_CONSENT, fixedNow, simulateResult } from './helpers';
 
 const FAKE_CLIENT = { fake: true } as unknown as SupabaseClient;
 jest.mock('../../services/supabase/client', () => ({
@@ -31,38 +29,30 @@ function Capture() {
   return null;
 }
 
-const bot = (id: string, name: string, ovr: number): GroupMemberStat => ({
-  userId: `bot:${id}`,
-  displayName: name,
-  bestOvr: ovr,
-  activeDays: ['2026-11-20'],
-});
-
+/**
+ * A real SupabaseRepository over the fake server (squad_member_stats / squad_bot_stats / drill_sessions /
+ * squad_activity modelled per migrations 008-009). Only the writes that need a profile/squad RPC are stubbed;
+ * the leaderboard read path is the production code.
+ */
 function liveRepo(squadId = 'squad-live-1') {
-  const base = new DemoRepository();
+  const server = createFakeRealtimeServer();
+  server.addMember('uid-1', 'Sam', squadId);
+  server.addBot(squadId, '1', 'Maya', 78.4, ['2026-11-20']);
+  server.addBot(squadId, '2', 'Jonas', 83.1, ['2026-11-20']);
+  server.addBot(squadId, '3', 'Amara', 71.9, ['2026-11-20']);
+  const repo = new SupabaseRepository(server.connect({ as: 'uid-1' }).client);
   const calls: string[] = [];
-  const repo: PitchIqRepository = Object.assign(base, {
-    saveProfile: jest.fn(async () => {
-      calls.push('profile');
-    }),
-    createDemoSquad: jest.fn(
-      async (): Promise<JoinResult> => {
-        calls.push('squad');
-        return { ok: true, groupId: squadId };
-      },
-    ),
-    listGroupMembers: jest.fn(async (g: string) =>
-      g === squadId
-        ? [
-            { userId: 'uid-1', displayName: 'Player', bestOvr: 70, activeDays: ['2026-11-21'] },
-            bot('1', 'Maya', 78.4),
-            bot('2', 'Jonas', 83.1),
-            bot('3', 'Amara', 71.9),
-          ]
-        : [],
-    ),
+  jest.spyOn(repo, 'saveProfile').mockImplementation(async () => {
+    calls.push('profile');
   });
-  return { repo, calls };
+  jest.spyOn(repo, 'recordConsent').mockResolvedValue(undefined);
+  jest.spyOn(repo, 'createDemoSquad').mockImplementation(async (): Promise<JoinResult> => {
+    calls.push('squad');
+    return { ok: true, groupId: squadId };
+  });
+  jest.spyOn(repo, 'saveDrillResult');
+  jest.spyOn(repo, 'listGroupMembers');
+  return { repo, calls, server };
 }
 
 function auth(uid: string): AuthService {
@@ -217,5 +207,137 @@ describe('Live mode squad bootstrap (DD-S3)', () => {
     expect(screen.getAllByText('Jonas').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Amara').length).toBeGreaterThan(0);
     expect(screen.queryByText('Waiting for group data…')).toBeNull();
+  });
+
+  it('a drill completed in Live mode shows the real OVR on the squad leaderboard (no stub)', async () => {
+    const { repo, server } = liveRepo();
+    await mount(
+      {
+        config: LIVE,
+        repository: repo,
+        auth: auth('uid-1'),
+        squadStore: createSquadStore(createMemoryStorage()),
+        initial: { ageBracket: 'adult_18_plus' },
+      },
+      <AppNavigator initialRoute="GroupSession" />,
+    );
+    await settle();
+    expect(app.groupId).toBe('squad-live-1');
+    expect(within(screen.getByTestId('leaderboard-row-uid-1')).getByText('0.0')).toBeTruthy();
+
+    await act(async () => app.completeDrill(simulateResult('ball_mastery')));
+    await settle();
+    const mine = app.ovr?.ovr ?? 0;
+    expect(mine).toBeGreaterThan(0);
+    expect(repo.saveDrillResult).toHaveBeenCalledWith('uid-1', expect.anything(), app.ovr);
+    expect(within(screen.getByTestId('leaderboard-row-uid-1')).getByText(mine.toFixed(1))).toBeTruthy();
+
+    // A squad-mate saves a drill on their own device: the squad_activity ping refreshes this screen.
+    server.addMember('uid-2', 'Friend', 'squad-live-1');
+    const friend = new SupabaseRepository(server.connect({ as: 'uid-2' }).client);
+    await act(async () => {
+      await friend.saveDrillResult('uid-2', simulateResult('agility_shuttle'), { ...ovr, ovr: 81.2 });
+    });
+    await settle();
+    expect(within(screen.getByTestId('leaderboard-row-uid-2')).getByText('81.2')).toBeTruthy();
+    expect(screen.getAllByText('Friend').length).toBeGreaterThan(0);
+  });
+});
+
+describe('accepted invite is the persisted squad (DD-FX #5)', () => {
+  const onboarded = { ageBracket: 'adult_18_plus' as const, consents: [CAMERA_CONSENT] };
+  const CODE = 'ABCDEFGHJK';
+  afterEach(() => jest.restoreAllMocks());
+
+  it('persists the joined squad and reopens it after a restart (no solo squad comes back)', async () => {
+    const { repo } = liveRepo();
+    jest.spyOn(repo, 'joinGroupByInvite').mockResolvedValue({ ok: true, groupId: 'squad-friend' });
+    const squadStore = createSquadStore(createMemoryStorage());
+    const props = { config: LIVE, repository: repo, auth: auth('uid-1'), squadStore, initial: onboarded };
+    await mount(props);
+    await settle();
+    expect(app.groupId).toBe('squad-live-1'); // own squad bootstrapped first
+    expect(await squadStore.load()).toEqual({ id: 'squad-live-1', userId: 'uid-1' });
+
+    await act(async () => app.joinFromInvite(CODE));
+    await act(async () => app.acceptPendingInvite());
+    await settle();
+    expect(repo.joinGroupByInvite).toHaveBeenCalledWith(CODE);
+    expect(app.groupId).toBe('squad-friend');
+    expect(await squadStore.load()).toEqual({ id: 'squad-friend', userId: 'uid-1' });
+
+    // Restart: a fresh provider over the same storage.
+    await screen.unmount();
+    await mount(props);
+    await settle();
+    expect(app.groupId).toBe('squad-friend');
+    expect(repo.createDemoSquad).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed join persists nothing', async () => {
+    const { repo } = liveRepo();
+    jest.spyOn(repo, 'joinGroupByInvite').mockResolvedValue({ ok: false, reason: 'invite_invalid' });
+    const squadStore = createSquadStore(createMemoryStorage());
+    await mount({ config: LIVE, repository: repo, auth: auth('uid-1'), squadStore, initial: onboarded });
+    await settle();
+    await act(async () => app.joinFromInvite(CODE));
+    await act(async () => app.acceptPendingInvite());
+    await settle();
+    expect(app.groupId).toBe('squad-live-1');
+    expect(await squadStore.load()).toEqual({ id: 'squad-live-1', userId: 'uid-1' });
+  });
+
+  it('a squad bootstrap that runs after the join never overwrites the joined squad', async () => {
+    const { repo } = liveRepo();
+    jest.spyOn(repo, 'joinGroupByInvite').mockResolvedValue({ ok: true, groupId: 'squad-friend' });
+    const inner = createSquadStore(createMemoryStorage());
+    // Slow storage at launch: the read finds nothing, but only resolves after the user has accepted the
+    // invite, so the bootstrap is queued behind the join.
+    let releaseLoad: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      releaseLoad = r;
+    });
+    const squadStore = {
+      load: async () => {
+        const stored = await inner.load();
+        await gate;
+        return stored;
+      },
+      save: inner.save,
+    };
+    await mount({ config: LIVE, repository: repo, auth: auth('uid-1'), squadStore, initial: onboarded });
+    await settle();
+    await act(async () => app.joinFromInvite(CODE));
+    await act(async () => app.acceptPendingInvite());
+    await settle();
+    expect(app.groupId).toBe('squad-friend');
+
+    await act(async () => releaseLoad());
+    await settle();
+    expect(repo.createDemoSquad).toHaveBeenCalledTimes(1); // the bootstrap did run, after the join
+    expect(app.groupId).toBe('squad-friend');
+    expect(await inner.load()).toEqual({ id: 'squad-friend', userId: 'uid-1' });
+  });
+
+  it('an in-flight bootstrap finishing after the join keeps the joined squad persisted', async () => {
+    const { repo } = liveRepo();
+    jest.spyOn(repo, 'joinGroupByInvite').mockResolvedValue({ ok: true, groupId: 'squad-friend' });
+    let finishBootstrap: () => void = () => undefined;
+    (repo.createDemoSquad as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<JoinResult>((r) => {
+          finishBootstrap = () => r({ ok: true, groupId: 'squad-live-1' });
+        }),
+    );
+    const squadStore = createSquadStore(createMemoryStorage());
+    await mount({ config: LIVE, repository: repo, auth: auth('uid-1'), squadStore, initial: onboarded });
+    await settle();
+    expect(repo.createDemoSquad).toHaveBeenCalledTimes(1); // pending on the serial queue
+    await act(async () => app.joinFromInvite(CODE));
+    await act(async () => app.acceptPendingInvite());
+    await act(async () => finishBootstrap());
+    await settle();
+    expect(app.groupId).toBe('squad-friend');
+    expect(await squadStore.load()).toEqual({ id: 'squad-friend', userId: 'uid-1' });
   });
 });

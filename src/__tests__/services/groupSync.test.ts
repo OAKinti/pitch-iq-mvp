@@ -1,6 +1,7 @@
 import { SupabaseRepository } from '../../services/supabase/repository';
 import type { GroupMemberStat } from '../../types/contracts';
 import { createFakeRealtimeServer, type ClientHandle } from './fakeRealtime';
+import { ballResult, ovr } from './fixtures';
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
@@ -186,5 +187,106 @@ describe('group leaderboard convergence (two clients, fake Realtime)', () => {
     await settle();
     expect(sub.onChange).toHaveBeenCalledTimes(2);
     expect(sub.last()).toEqual(server.truth());
+  });
+});
+
+describe('squad leaderboard reads saved drills (DD-FX, migration 009)', () => {
+  it('reads squad_member_stats for this group id and subscribes to its squad_activity ping', async () => {
+    const server = seed();
+    const a = server.connect({ as: 'u-a' });
+    const sub = attach(a);
+    a.status('SUBSCRIBED');
+    await settle();
+    expect(a.rpcCalls()).toEqual([
+      { fn: 'squad_member_stats', args: { p_group_id: 'g' } },
+      { fn: 'squad_bot_stats', args: { p_group_id: 'g' } },
+    ]);
+    expect(a.subscriptions()).toEqual([
+      { event: '*', schema: 'public', table: 'squad_activity', filter: 'group_id=eq.g' },
+    ]);
+    expect(sub.last()).toEqual(server.truth());
+    sub.off();
+  });
+
+  it("a member's saveDrillResult refreshes every open leaderboard of that squad with the new OVR", async () => {
+    const server = seed();
+    const viewer = server.connect({ as: 'u-a' });
+    const player = server.connect({ as: 'u-c' });
+    const sub = attach(viewer);
+    viewer.status('SUBSCRIBED');
+    await settle();
+    expect(sub.last()?.find((m) => m.userId === 'u-c')?.bestOvr).toBe(55);
+    sub.onChange.mockClear();
+
+    // Exactly what completeDrill does in Live mode: no manual emit, the server trigger pings.
+    await new SupabaseRepository(player.client).saveDrillResult('u-c', ballResult, { ...ovr, ovr: 88.4 });
+    await settle();
+    expect(sub.onChange).toHaveBeenCalledTimes(1);
+    expect(sub.last()?.find((m) => m.userId === 'u-c')?.bestOvr).toBe(88.4);
+    expect(sub.last()).toEqual(server.truth());
+    sub.off();
+  });
+
+  it("another squad's drills neither appear nor ping this leaderboard", async () => {
+    const server = seed();
+    server.addMember('u-x', 'Xen', 'h');
+    const viewer = server.connect({ as: 'u-a' });
+    const outsider = server.connect({ as: 'u-x' });
+    const sub = attach(viewer);
+    viewer.status('SUBSCRIBED');
+    await settle();
+    expect(sub.last()?.map((m) => m.userId)).toEqual(['u-a', 'u-b', 'u-c']);
+    sub.onChange.mockClear();
+    await new SupabaseRepository(outsider.client).saveDrillResult('u-x', ballResult, { ...ovr, ovr: 99 });
+    await settle();
+    expect(sub.onChange).not.toHaveBeenCalled();
+    expect(await new SupabaseRepository(viewer.client).listGroupMembers('g')).toEqual(server.truth('g'));
+    await expect(new SupabaseRepository(viewer.client).listGroupMembers('h')).rejects.toThrow(
+      'not_a_member',
+    );
+    sub.off();
+  });
+
+  it('a non-member is refused (no rows leak) and rival bots are appended for members', async () => {
+    const server = seed();
+    server.addBot('g', 'b1', 'Maya', 78.4, ['2026-11-21', '2026-11-20']);
+    const member = new SupabaseRepository(server.connect({ as: 'u-b' }).client);
+    expect(await member.listGroupMembers('g')).toEqual(server.truth());
+    expect((await member.listGroupMembers('g')).find((m) => m.userId === 'bot:b1')).toEqual({
+      userId: 'bot:b1',
+      displayName: 'Maya',
+      bestOvr: 78.4,
+      activeDays: ['2026-11-20', '2026-11-21'],
+    });
+    const stranger = new SupabaseRepository(server.connect({ as: 'nobody' }).client);
+    await expect(stranger.listGroupMembers('g')).rejects.toThrow('not_a_member');
+  });
+
+  it('a removed channel stops receiving drill pings', async () => {
+    const server = seed();
+    const viewer = server.connect({ as: 'u-a' });
+    const sub = attach(viewer);
+    viewer.status('SUBSCRIBED');
+    await settle();
+    sub.off();
+    sub.onChange.mockClear();
+    await new SupabaseRepository(server.connect().client).saveDrillResult('u-b', ballResult, ovr);
+    await settle();
+    expect(sub.onChange).not.toHaveBeenCalled();
+    expect(viewer.removeChannelCalls()).toBe(1);
+  });
+});
+
+describe('fake server query builder honours filters', () => {
+  it('eq / in narrow the rows instead of returning the whole table', async () => {
+    const server = seed();
+    server.addMember('u-z', 'Zed', 'h');
+    const { client } = server.connect();
+    const g = await client.from('group_members').select('user_id').eq('group_id', 'h');
+    expect(g.data).toEqual([{ group_id: 'h', user_id: 'u-z' }]);
+    const d = await client.from('drill_sessions').select('ovr').in('user_id', ['u-a', 'u-c']);
+    expect((d.data ?? []).map((r) => (r as { ovr: number }).ovr).sort()).toEqual([55, 70]);
+    const none = await client.from('drill_sessions').select('ovr').eq('user_id', 'g');
+    expect(none.data).toEqual([]);
   });
 });
