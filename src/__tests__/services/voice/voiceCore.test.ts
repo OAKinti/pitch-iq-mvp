@@ -521,6 +521,17 @@ describe('handleDebrief', () => {
     expect(hard.deps.refundChars).not.toHaveBeenCalled();
   });
 
+  it('truncates an over-long debrief at the last whole sentence, not mid-sentence', async () => {
+    const first = 'You smashed that ball mastery drill with 42 touches and a sharp pace today. ';
+    const second = 'Your feet stayed balanced and your rhythm held steady, so keep that energy rolling! ';
+    const third = 'Next session, try a figure-eight weave around two cones '.repeat(6);
+    const { deps } = mkDeps({
+      complete: async () => ({ kind: 'ok', text: first + second + third, inputTokens: 1, outputTokens: 1 }),
+    });
+    const out = await handleDebrief(raw(), 'u', deps);
+    expect(out.body.ok && out.body.text).toBe((first + second).trim());
+  });
+
   it('cap refusal spends nothing', async () => {
     const { deps } = mkDeps({ reserveChars: jest.fn(async () => null) });
     const out = await handleDebrief(raw(), 'u', deps);

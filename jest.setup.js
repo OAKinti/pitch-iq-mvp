@@ -83,3 +83,8 @@ jest.mock('expo-video', () => {
     VideoView: ({ player, ...props }) => React.createElement(View, props),
   };
 });
+
+// Owner footage wired via the git-ignored src/services/cv/filmClips.local.ts must never change test
+// behaviour: tests see the same "no clip" state on the demo laptop as in CI. Tests that need a clip
+// mock '../services/cv/filmClips' directly (see combineFilm.test.tsx).
+jest.mock('./src/services/cv/filmClips.local', () => ({ LOCAL_FILM_CLIPS: {} }), { virtual: true });

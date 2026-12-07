@@ -9,14 +9,30 @@ export interface FilmClipAsset {
   pose: unknown;
 }
 
+type FilmClipRegistry = Partial<Record<DrillType, FilmClipAsset>>;
+
 /**
- * Film Mode registry. Wiring a clip is one line per drill (see demo/clips/README.md), e.g.
- *   ball_mastery: {
- *     video: require('../../../demo/clips/ball_mastery.mp4'),
- *     pose: require('../../../demo/clips/ball_mastery.pose.json'),
- *   },
+ * Loads the optional, git-ignored `filmClips.local.ts` (see demo/clips/README.md), so the owner's
+ * footage stays on the demo laptop and never enters git or CI. Metro treats a `require` inside
+ * `try` as an optional dependency; without the file Film Mode shows "Film clip not added yet".
  */
-export const FILM_CLIPS: Partial<Record<DrillType, FilmClipAsset>> = {};
+export function loadLocalFilmClips(load: () => unknown): FilmClipRegistry {
+  try {
+    const mod = load() as { LOCAL_FILM_CLIPS?: FilmClipRegistry } | null;
+    return mod?.LOCAL_FILM_CLIPS ?? {};
+  } catch {
+    return {};
+  }
+}
+
+export const FILM_CLIPS: FilmClipRegistry = (() => {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return loadLocalFilmClips(() => require('./filmClips.local'));
+  } catch {
+    return {};
+  }
+})();
 
 export interface LoadedFilmClip {
   video: number;

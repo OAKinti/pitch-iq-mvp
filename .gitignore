@@ -66,3 +66,9 @@ hardware/glasses/renders/**/*.png
 # Raw owner footage (large binaries; never audited or committed)
 demo/footage/
 scripts/.models/
+# Owner demo footage wired locally (binaries stay off git; see demo/clips/README.md)
+demo/clips/*.mp4
+demo/clips/*.pose.json
+src/services/cv/filmClips.local.ts
+scripts/.film-probe.ts
+scripts/.debrief-probe.mjs
