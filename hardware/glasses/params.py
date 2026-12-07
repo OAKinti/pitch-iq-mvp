@@ -58,6 +58,7 @@ COLORWAYS = {                            # render-only tags: (frame, accent)
     "white": ("#E6E9EC", "#E6E9EC"),
     "black_lime": ("#454C56", "#C6FF00"),
     "black_cyan": ("#454C56", "#00D8F0"),
+    "white_lime": ("#E6E9EC", "#C6FF00"),   # Rev-0.2 Rondo-Soft: white + lime colour-pop tips
 }
 RENDER_BG = "#07090B"
 RENDER_ACCENT = "#C6FF00"
@@ -147,6 +148,49 @@ FDM_MIN_FEATURE = 0.8
 FDM_BEDS = ((220.0, 220.0), (180.0, 180.0))
 FDM_MAX_Z = 60.0
 PLA_DENSITY_G_CM3 = 1.24
+
+# ══ Rev-0.2 "Rondo-Soft" — rounded-profile variant (soft.py) ═══════════════
+# Unvalidated display prototype — NOT eye protection. Rounded, low-profile edges designed with
+# contact sports in mind; impact testing is next. Built from rounded profiles (exact rounded-corner
+# distance fields + marching cubes), so the radii below hold by construction (no post-hoc fillets).
+SOFT_BASE = 5                     # 5-base: wrap at pupils 17.3° (in 15–18° target); 6-base was 20.9°
+SOFT_R_FRONT_OUT = 2.0            # outer perimeter, front edge (brow top / sides / lower rim)
+SOFT_R_REAR_OUT = 1.5             # outer perimeter, rear (face-side) edge
+SOFT_R_FRONT_AP = 1.5             # aperture lip, front edge (frame → lens step)
+SOFT_R_REAR_AP = 1.5              # aperture, rear edge (lip bottom behind the lens top)
+SOFT_R_RABBET = 1.5               # rear-open rabbet leg / lip-end edges (rounded intersection)
+SOFT_RIM_OUT = 3.3                # rim outside the lens edge: rear leg 3.0 after clearance = 2 × 1.5 rear radius
+SOFT_TEMPLE_CLOSE = 8.0           # closing radius that removes the brow↔temple notch (front view, upper zone)
+SOFT_TEMPLE_CLOSE_ZMIN = 26.0     # big closing only above this z (keeps the nose arch shape)
+SOFT_OUTLINE_OPEN = 2.0           # in-plane convex corner radius of the front outline
+SOFT_BLEND_K = 5.0                # smooth-union radius frame ↔ arm root (flowing temple, no block)
+SOFT_BOSS_R = 1.5                 # Rx clip boss corner radius
+SOFT_BOSS_BLEND_K = 2.0
+# Arms: one piece with the frame (no hinge block / peg joint), D-section plate, tapering
+SOFT_ARM_X_IN = 69.0              # head-side face at the root (same 138 mm inner width as Rev-0.1)
+SOFT_ARM_Y0 = 30.0                # s = 0 station (≈ frame rear surface at the temple)
+SOFT_ARM_SPLAY_DEG = 4.0          # straight anchor arm, as Rondo
+SOFT_ARM_T0, SOFT_ARM_T1 = 4.6, 3.6     # thickness (x) root → paddle; T1 ≥ R_OUT + R_IN
+SOFT_ARM_TAPER_L = 60.0           # thickness/height taper length
+SOFT_ARM_H0, SOFT_ARM_H1 = 10.0, 7.0    # side-view height root → rear
+SOFT_ARM_R_OUT, SOFT_ARM_R_IN = 2.0, 1.5   # outer-face / head-face edge radii
+SOFT_ARM_L = 88.0                 # s = 0 → paddle end (Rondo ARM_L)
+# Strap paddle (flush, low profile): the strap slot is cut through the flat arm end, nothing stands proud
+SOFT_PAD_L = 20.0                 # paddle length (s)
+SOFT_PAD_HH = 16.0                # paddle half height: slot half 13 + 3 mm wall
+SOFT_PAD_R = 6.0                  # paddle corner radius (side view)
+SOFT_PAD_CLOSE = 10.0             # flare radius arm → paddle (side view)
+SOFT_LOOP_WALL = 3.0              # wall behind the strap slot
+# Colour-pop tip = the paddle, joined by an in-plane puzzle (dovetail-knob) joint: full-thickness
+# walls (no sleeve), resists strap pull along the arm; drop of CA optional
+SOFT_JOINT_S = 71.0               # seam station
+SOFT_KNOB_R = 3.0
+SOFT_KNOB_C = 4.5                 # knob centre ahead of the seam
+SOFT_NECK_W = 3.6
+SOFT_JOINT_CLEAR = 0.15           # per side (FDM puzzle fit)
+SOFT_VOXEL = 0.2                  # marching-cubes grid (mm)
+SOFT_VERTEX_MM = 13.0             # design vertex distance (mid of VERTEX_MM) for the forward-projection gate
+SOFT_STRAP_PROTRUSION_MAX = 4.0
 
 # ── Derived ───────────────────────────────────────────────────────────────
 PC_COLD_CURVE_GUIDELINE_FACTOR = 100  # supplier rule of thumb: R_min ≈ 100 × t

@@ -54,6 +54,7 @@ class VariantSpec:
     colorway: str
     color_tip: bool
     character: str
+    soft: bool = False          # Rev-0.2 rounded-profile generator (soft.py)
 
     def __post_init__(self):
         assert self.rim in P.RIM_OPTIONS and self.brow_t in P.BROW_T_OPTIONS
@@ -88,6 +89,10 @@ VARIANTS: dict[str, VariantSpec] = {v.name: v for v in [
       "Half rim, wrap arms, cyan temple pod."),
     V("Gaffer", "full_thin_rim", 2.5, 6, "flat", "wrap_anchor", "none", "matte_black", True,
       "Most structured: full rim, 2.5 brow, wrap arms, black tips."),
+    # Rev-0.2: owner pick Rondo, softened (no sharp external edges, flowing one-piece arms, flush strap paddle)
+    V("Rondo-Soft", "full_thin_rim", 1.6, P.SOFT_BASE, "swept", "straight_anchor", "none", "white_lime", True,
+      "Rondo, softened: every external edge rounded (R >= 1.5, brow/arm faces R 2), one-piece flowing arms, "
+      "flush strap paddle, lime colour-pop tips, 5-base.", soft=True),
 ]}
 
 
@@ -633,6 +638,21 @@ def main():
         spec = VARIANTS[nm]
         t0 = time.time()
         print(f"== {nm}: building", flush=True)
+        if spec.soft:                      # Rev-0.2 rounded-profile path (meshes, not BRep fillets)
+            import soft
+            out = EXPORTS / nm
+            res = soft.run(spec, out, gates=not a.no_gates)
+            if res is not None:
+                res["spec"] = asdict(spec)
+                (out / "gates.json").write_text(json.dumps(res, indent=1, default=str))
+                print("   gates:", json.dumps(res["summary"]), flush=True)
+                print("   soft:", json.dumps(res["soft"], default=str), flush=True)
+                s = res["summary"]
+                if not (s["valid_manifold_positive"] and s["bed220_z60"] and s["interference_zero"]
+                        and s["strap_protrusion_ok"]):
+                    failed.append(nm)
+            print(f"   done {time.time() - t0:.1f}s", flush=True)
+            continue
         parts = build_variant(spec)
         out = EXPORTS / nm
         export_variant(spec, parts, out)

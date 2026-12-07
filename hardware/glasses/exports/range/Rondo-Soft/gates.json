@@ -1,0 +1,263 @@
+{
+ "variant": "Rondo-Soft",
+ "method": "rounded-profile SDF + marching cubes (soft.py)",
+ "parts": {
+  "frame": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 13196.9,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "n_faces": 742036,
+   "bbox_assembly": [
+    156.1,
+    110.5,
+    58.8
+   ],
+   "bbox_print": [
+    156.1,
+    110.5,
+    58.8
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 0.34613952576848733,
+    "p1": 1.0217012068782838,
+    "p5": 1.5828928181299355,
+    "median": 4.354267033085721,
+    "frac_below_min_wall": 0.03866666666666667
+   },
+   "print_note": "brow DOWN (one piece with both arms); 8 mm brim; organic supports touching buildplate under the arms (they float ~13 mm above the bed) and under the brow round"
+  },
+  "tip_r": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 853.2,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "n_faces": 59996,
+   "bbox_assembly": [
+    4.6,
+    16.9,
+    32.0
+   ],
+   "bbox_print": [
+    32.0,
+    16.8,
+    3.6
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 1.889551616331012,
+    "p1": 2.6823629602330508,
+    "p5": 2.9539540719750894,
+    "median": 3.4915940149419993,
+    "frac_below_min_wall": 0.0
+   },
+   "print_note": "outer face down, puzzle socket vertical; no supports"
+  },
+  "tip_l": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 853.2,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "n_faces": 59996,
+   "bbox_assembly": [
+    4.6,
+    16.9,
+    32.0
+   ],
+   "bbox_print": [
+    32.0,
+    16.8,
+    3.6
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 1.3594132997216513,
+    "p1": 2.6177937137505207,
+    "p5": 2.952076032075492,
+    "median": 3.52274054285406,
+    "frac_below_min_wall": 0.0006666666666666666
+   },
+   "print_note": "mirror of tip_r"
+  },
+  "lens": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 6384.7,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "n_faces": 528704,
+   "bbox_assembly": [
+    138.5,
+    26.4,
+    50.5
+   ],
+   "bbox_print": [
+    138.5,
+    26.4,
+    50.5
+   ]
+  },
+  "rx_insert": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 1930.7,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "n_faces": 1244,
+   "bbox_assembly": [
+    108.6,
+    18.2,
+    39.7
+   ],
+   "bbox_print": [
+    108.6,
+    39.7,
+    18.2
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 1.9538918334038546,
+    "p1": 1.9575875226235506,
+    "p5": 1.9658839996382216,
+    "median": 1.9989999999999997,
+    "frac_below_min_wall": 0.0
+   },
+   "print_note": "front face down; tree supports under ring outer ends + post"
+  },
+  "nose_pad": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 1388.3,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "n_faces": 120352,
+   "bbox_assembly": [
+    20.1,
+    8.0,
+    25.7
+   ],
+   "bbox_print": [
+    20.1,
+    25.7,
+    8.0
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 0.4028043003867863,
+    "p1": 0.8200361003875734,
+    "p5": 2.323999809265137,
+    "median": 4.288635961549316,
+    "frac_below_min_wall": 0.020666666666666667
+   },
+   "print_note": "front face down; no supports"
+  }
+ },
+ "interference_mm3": {
+  "frame~tip_r": 0.0,
+  "frame~tip_l": 0.0,
+  "frame~lens": 0.0,
+  "frame~rx_insert": 0.0,
+  "frame~nose_pad": 0.0,
+  "lens~rx_insert": 0.0,
+  "lens~nose_pad": 0.0,
+  "rx_insert~nose_pad": 0.0
+ },
+ "wrap": {
+  "base": 5,
+  "R_mm": 106.0,
+  "wrap_at_pupils_deg": 17.3,
+  "target": [
+   15.0,
+   18.0
+  ],
+  "in_target": true,
+  "lens_sheet_strain_pct": 0.47,
+  "lens_flat_width_mm": 150.3
+ },
+ "soft": {
+  "min_external_radius_mm": 1.5,
+  "radii_by_construction_mm": {
+   "brow_top_and_outer_front": 2.0,
+   "outer_rear": 1.5,
+   "aperture_front": 1.5,
+   "aperture_rear": 1.5,
+   "rabbet_and_lip_ends": 1.5,
+   "arm_outer_face": 2.0,
+   "arm_head_face": 1.5,
+   "boss": 1.5,
+   "front_outline_in_plane": 2.0,
+   "nose_pad_edges": 1.5,
+   "paddle_rear_side_view": 4.75
+  },
+  "radius_note": "guaranteed by construction (exact rounded-corner distance fields; smooth unions only add material in concave corners). Unrounded edges: internal lens-slot mouth (filled by the lens), Rx-post pocket mouth, and the flush puzzle-joint seam between arm and colour tip. The Rx insert is the unchanged Rev-0.1 BRep carrier (sits behind the shield, not an external surface).",
+  "forward_projection_mm": {
+   "definition": "eye plane = lens back surface at the pupils (PD 63.0) + 13.0 mm vertex; projection = eye plane \u2212 frontmost frame point (y)",
+   "rondo": 21.59,
+   "soft": 20.56,
+   "change_pct": -4.8,
+   "target_pct": -20.0,
+   "met": false,
+   "rondo_source": "Rondo frame mesh",
+   "brow_standoff_ahead_of_lens_front": 1.75
+  },
+  "strap_anchor": {
+   "protrusion_beyond_head_face_mm": 3.6,
+   "limit_mm": 4.0,
+   "ok": true,
+   "rondo_tip_x_thickness_mm": 10.3,
+   "slot_mm": [
+    26.0,
+    3.5
+   ],
+   "strap_range_mm": [
+    20,
+    25
+   ]
+  },
+  "arm_thickness_mm": {
+   "root": 4.6,
+   "rear": 3.6,
+   "measured_max_lateral_extent_s_gt_20": 4.34
+  }
+ },
+ "summary": {
+  "valid_manifold_positive": true,
+  "bed220_z60": true,
+  "interference_zero": true,
+  "arm_frame_interference": {},
+  "strap_protrusion_ok": true,
+  "forward_projection_target_met": false
+ },
+ "spec": {
+  "name": "Rondo-Soft",
+  "rim": "full_thin_rim",
+  "brow_t": 1.6,
+  "base": 5,
+  "lower": "swept",
+  "arm": "straight_anchor",
+  "pod": "none",
+  "colorway": "white_lime",
+  "color_tip": true,
+  "character": "Rondo, softened: every external edge rounded (R >= 1.5, brow/arm faces R 2), one-piece flowing arms, flush strap paddle, lime colour-pop tips, 5-base.",
+  "soft": true
+ }
+}
