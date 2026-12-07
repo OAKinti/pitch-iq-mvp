@@ -39,6 +39,8 @@ jest.mock('expo-audio', () => ({
   })),
   setAudioModeAsync: jest.fn(() => Promise.resolve()),
 }));
+// expo-speech (DD-G3): on-device speech fallback; tests assert calls, never speak aloud.
+jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn() }));
 // expo-mediapipe-pose (D2.0): native module absent in jest; src/services/cv binds it lazily.
 jest.mock('expo-mediapipe-pose', () => ({}));
 // AsyncStorage (v1.2.0, D-9A): official in-memory mock for the persisted auth session + local profile.
