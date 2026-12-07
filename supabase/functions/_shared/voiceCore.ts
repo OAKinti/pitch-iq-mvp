@@ -382,9 +382,13 @@ export interface DebriefDeps {
 function truncateAtWord(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
-  // Prefer ending on a whole sentence so the spoken debrief never stops mid-thought.
-  const sentenceEnd = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
-  if (sentenceEnd > max / 3) return cut.slice(0, sentenceEnd + 1).trim();
+  // Prefer ending on a whole sentence so the spoken debrief never stops mid-thought. Look one char
+  // past `max` so a sentence ending exactly at the limit (followed by space/newline) still counts.
+  const window = text.slice(0, max + 1);
+  const re = /[.!?](?=\s|$)/g;
+  let sentenceEnd = -1;
+  for (let m = re.exec(window); m && m.index < max; m = re.exec(window)) sentenceEnd = m.index;
+  if (sentenceEnd > max / 3) return text.slice(0, sentenceEnd + 1).trim();
   const i = cut.lastIndexOf(' ');
   return (i > max / 2 ? cut.slice(0, i) : cut).trim();
 }

@@ -25,14 +25,17 @@ export function loadLocalFilmClips(load: () => unknown): FilmClipRegistry {
   }
 }
 
-export const FILM_CLIPS: FilmClipRegistry = (() => {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return loadLocalFilmClips(() => require('./filmClips.local'));
-  } catch {
-    return {};
-  }
-})();
+// The require must sit directly in a module-scope `try` block (not inside a closure) for Metro to
+// detect it as an optional dependency and bundle cleanly when the file is absent.
+let localModule: unknown = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  localModule = require('./filmClips.local');
+} catch {
+  localModule = null;
+}
+
+export const FILM_CLIPS: FilmClipRegistry = loadLocalFilmClips(() => localModule);
 
 export interface LoadedFilmClip {
   video: number;

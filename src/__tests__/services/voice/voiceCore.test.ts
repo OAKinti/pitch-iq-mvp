@@ -532,6 +532,17 @@ describe('handleDebrief', () => {
     expect(out.body.ok && out.body.text).toBe((first + second).trim());
   });
 
+  it('keeps a sentence that ends exactly at the 400-char limit, including before a newline', async () => {
+    const exact = `${'a'.repeat(DEBRIEF_MAX_CHARS - 1)}.`; // the full stop is char 400
+    for (const sep of [' ', '\n']) {
+      const { deps } = mkDeps({
+        complete: async () => ({ kind: 'ok', text: `${exact}${sep}More words follow here.`, inputTokens: 1, outputTokens: 1 }),
+      });
+      const out = await handleDebrief(raw(), 'u', deps);
+      expect(out.body.ok && out.body.text).toBe(exact);
+    }
+  });
+
   it('cap refusal spends nothing', async () => {
     const { deps } = mkDeps({ reserveChars: jest.fn(async () => null) });
     const out = await handleDebrief(raw(), 'u', deps);
