@@ -1,0 +1,17 @@
+     radius R (530/base)                        88.3 mm
+     shield sagitta (depth of curve)            33.2 mm
+     lens flat-pattern width (arc)              158.4 mm
+     lens flat-pattern width incl. lip          161.4 mm
+ !!  face-form wrap at pupils                   20.9° (target 15–18°)
+ OK  lens outer-fibre strain t/2R               1.13 % (PC yield ≈ 6 %)
+ !!  cold-curve guideline R ≥ 100·t             R 88.3 vs 200 mm
+     ballast cavity per temple (packed shot)    2.60 cm³
+ OK  clearance in band                          0.3 mm
+       alt base 4: R / wrap / strain            132.5 mm / 13.8° / 0.75 %
+       alt base 5: R / wrap / strain            106.0 mm / 17.3° / 0.94 %
+       alt base 6: R / wrap / strain            88.3 mm / 20.9° / 1.13 %
+     FDM lens sheet strain (6-base)             0.57 %
+ OK  FDM rear lip / rim outer wall              1.6 / 1.70 mm
+ OK  FDM hinge socket walls x / z               1.65 / 1.85 mm
+ OK  FDM arm / peg / brow min                   4.0 / 2.4 / 1.6 mm
+ OK  strap slot (20–25 mm strap)                26.0 × 3.5 mm

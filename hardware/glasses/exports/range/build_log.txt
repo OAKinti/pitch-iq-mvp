@@ -1,0 +1,49 @@
+== Strike: building
+   exported in 2.9s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 4.9s
+== Captain: building
+   exported in 4.9s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 9.0s
+== Engine: building
+   exported in 4.3s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 7.6s
+== Pivot: building
+   exported in 2.9s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 5.2s
+== Volley: building
+   exported in 4.1s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 7.2s
+== Nutmeg: building
+   exported in 3.8s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 6.5s
+== Overlap: building
+   exported in 5.7s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 9.7s
+== Libero: building
+   exported in 3.8s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 7.1s
+== Rondo: building
+   exported in 7.3s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 11.8s
+== Panenka: building
+   exported in 4.3s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 10.6s
+== Tiki: building
+   exported in 8.7s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 13.8s
+== Gaffer: building
+   exported in 6.1s
+   gates: {"valid_manifold_positive": true, "bed220_z60": true, "interference_zero": true, "arm_frame_interference": {"frame~arm_r": 0, "frame~arm_l": 0}}
+   done 10.5s
+ALL GATES PASS: Strike, Captain, Engine, Pivot, Volley, Nutmeg, Overlap, Libero, Rondo, Panenka, Tiki, Gaffer

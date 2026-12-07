@@ -41,6 +41,113 @@ MIN_WALL_NYLON11 = 0.8
 MIN_WALL_TPU90A = 1.0
 POWDER_ESCAPE_HOLE_MIN = 4.0
 
+# ══ DD-H1 design range — FDM display prototype (Rev-0.1) ══════════════════
+# Unvalidated display prototype — NOT eye protection. FDM rules replace the SLS rules above
+# for the demo print only. Front-view coords: x = projected chord (138 mm shield), z = up
+# (0 = lowest lens point), y = rearward (toward the face). Cylinder axis vertical.
+
+# Options per axis (named, used by build.py VariantSpec)
+RIM_OPTIONS = ("rimless_look", "half_rim", "full_thin_rim")
+BROW_T_OPTIONS = (1.6, 2.0, 2.5)        # visible front-wall (radial) thickness of brow/rim
+BASE_OPTIONS = (5, 6)
+LOWER_EDGE_OPTIONS = ("flat", "swept")
+ARM_OPTIONS = ("straight_anchor", "wrap_anchor")
+POD_OPTIONS = ("none", "strap_integrated", "temple_integrated")
+COLORWAYS = {                            # render-only tags: (frame, accent)
+    "matte_black": ("#454C56", "#454C56"),
+    "white": ("#E6E9EC", "#E6E9EC"),
+    "black_lime": ("#454C56", "#C6FF00"),
+    "black_cyan": ("#454C56", "#00D8F0"),
+}
+RENDER_BG = "#07090B"
+RENDER_ACCENT = "#C6FF00"
+
+# Lens (display: clear PETG/acetate sheet, scissor-cut, cold-bent into the slot)
+LENS_SHEET_T = 1.0                # 0.5–1.0 mm sheet; 1.0 default
+SLOT_CLEARANCE_RADIAL = 0.15      # per side → slot = sheet + 0.3 mm (FDM)
+SLOT_CLEARANCE_INPLANE = 0.30     # around the lens outline
+LIP_T = 1.6                       # rear lip behind the lens in the brow/endpiece zone
+GROOVE_DEPTH = 3.0                # lens engagement up into the brow
+
+# Front-view outline
+BROW_H = 8.0                      # visible brow band height (front view)
+TOP_FLAT_HALF = 40.0              # brow top is flat for |x| ≤ this
+TOP_DROP = 8.0                    # brow top drop at the endpiece tip
+END_OUT = 5.0                     # endpiece extends beyond the 69 mm half-chord
+END_W = 8.0                       # endpiece width inboard of the lens edge
+END_H = 16.0                      # endpiece height (front view)
+FLAT_RISE = 3.0                   # 'flat' lower edge rise at the outer corner
+SWEEP_RISE = 16.0                 # 'swept' lower edge rise at the outer corner
+SWEEP_EXP = 2.5
+NOSE_W = 34.0                     # nose cut-out width at the lens bottom
+NOSE_H = 22.0                     # nose cut-out height
+LENS_CORNER_R = 5.0
+RIM_IN = 1.5                      # rim overlap onto the lens (front wall)
+RIM_OUT = 2.0                     # rim wall outside the lens edge (≥ 1.6 after clearance)
+HALF_RIM_Z = 26.0                 # half rim stops at this height
+FRAME_FILLET = 1.0
+
+# Arm ↔ frame snap/press joint (peg on arm, socket in frame hinge block)
+ARM_T = 4.0                       # arm thickness (x)
+ARM_H0 = 10.0                     # arm height at the hinge
+ARM_H1 = 7.0                      # arm height before the strap-anchor flare
+ARM_L = 88.0                      # hinge face → strap anchor end (short strap arm)
+ARM_SPLAY_STRAIGHT_DEG = 4.0
+ARM_WRAP_SPLAY_DEG = 9.0          # wrap arm: splay, then curve inward
+ARM_WRAP_IN_DEG = 15.0            # total inward turn of the wrap arm
+ARM_WRAP_S = (40.0, 65.0)         # arc-length window of the inward turn
+ARM_Z_BELOW_TOP = 8.0             # arm axis below the endpiece top (zt at hinge)
+HINGE_X = 71.0                    # arm centre-plane x at the hinge
+HINGE_BLOCK_W = 6.0               # block x-width (peg socket walls ≥ 1.6)
+HINGE_BLOCK_H = 10.0
+HINGE_BLOCK_REAR = 6.5            # block extends this far behind the shell rear surface
+PEG_W, PEG_H, PEG_L = 2.4, 6.0, 7.0   # arm peg (x, z, y)
+FDM_CLEARANCE = 0.30              # press-fit clearance (total per mating pair)
+
+# Strap anchor (20–25 mm elastic strap)
+STRAP_W_MAX = 25.0
+STRAP_SLOT_H = STRAP_W_MAX + 1.0
+STRAP_SLOT_W = 3.5
+LOOP_WALL = 2.5
+FLARE_L = 15.0
+
+# Colour-pop tip sleeve (optional separate part)
+SLEEVE_L = 12.0
+SLEEVE_WALL = 1.6
+
+# Rx insert (clip-in carrier behind the shield)
+PUPIL_Z = 30.0
+RX_RING_W, RX_RING_H = 48.0, 34.0     # outer ellipse
+RX_RING_WALL = 2.0
+RX_DEPTH = 3.0
+RX_GAP = 1.0                      # min gap to the frame rear lip
+RX_BRIDGE_DZ = (-2.0, 3.0)        # bridge z band around PUPIL_Z
+RX_POST_W, RX_POST_T = 4.0, 2.0
+BOSS_W, BOSS_D = 10.0, 6.0        # brow clip boss on the frame rear
+BOSS_WALL = 1.7
+BOSS_POCKET_DEPTH = 5.0
+
+# Nose pad (one piece, pegs into the Rx bridge)
+NOSE_PAD_INSET = 2.5
+NOSE_PAD_BAND = 3.0
+NOSE_PAD_DEPTH = 8.0
+NOSE_PAD_PEG = (3.0, 2.4, 6.0)    # x, y, z
+
+# Sensor pod (dummy, smart-ready)
+POD_L, POD_T, POD_H = 26.0, 8.0, 13.0
+POD_FILLET = 1.5            # flat end face 5 × 10 mm hosts the 3.2 × 8.9 USB-C shape
+POD_PEG_D = 3.0
+USBC_W, USBC_H, USBC_DEPTH = 8.9, 3.2, 2.0
+POD_TEMPLE_S = 22.0               # pod centre along the arm (temple_integrated)
+POD_STRAP_BACK = 16.0             # pod centre this far ahead of the flare (strap_integrated)
+
+# FDM print rules
+FDM_MIN_WALL = 1.6
+FDM_MIN_FEATURE = 0.8
+FDM_BEDS = ((220.0, 220.0), (180.0, 180.0))
+FDM_MAX_Z = 60.0
+PLA_DENSITY_G_CM3 = 1.24
+
 # ── Derived ───────────────────────────────────────────────────────────────
 PC_COLD_CURVE_GUIDELINE_FACTOR = 100  # supplier rule of thumb: R_min ≈ 100 × t
 PC_YIELD_STRAIN = 0.06
@@ -95,6 +202,17 @@ def report() -> list[tuple[str, str, bool | None]]:
     for b in (4, 5, 6):
         rows.append((f"  alt base {b}: R / wrap / strain",
                      f"{radius(b):.1f} mm / {wrap_at_pupil_deg(b):.1f}° / {lens_strain(b) * 100:.2f} %", None))
+    # FDM display-range design-intent walls (analytic; build.py also samples meshes)
+    rows.append(("FDM lens sheet strain (6-base)", f"{lens_strain(6, LENS_SHEET_T) * 100:.2f} %", None))
+    rows.append(("FDM rear lip / rim outer wall", f"{LIP_T} / {RIM_OUT - SLOT_CLEARANCE_INPLANE:.2f} mm",
+                 LIP_T >= FDM_MIN_WALL and RIM_OUT - SLOT_CLEARANCE_INPLANE >= FDM_MIN_WALL))
+    sock_wall_x = (HINGE_BLOCK_W - PEG_W - FDM_CLEARANCE) / 2
+    sock_wall_z = (HINGE_BLOCK_H - PEG_H - FDM_CLEARANCE) / 2
+    rows.append(("FDM hinge socket walls x / z", f"{sock_wall_x:.2f} / {sock_wall_z:.2f} mm",
+                 min(sock_wall_x, sock_wall_z) >= FDM_MIN_WALL))
+    rows.append(("FDM arm / peg / brow min", f"{ARM_T} / {PEG_W} / {min(BROW_T_OPTIONS)} mm",
+                 min(ARM_T, PEG_W, min(BROW_T_OPTIONS)) >= FDM_MIN_WALL))
+    rows.append(("strap slot (20–25 mm strap)", f"{STRAP_SLOT_H} × {STRAP_SLOT_W} mm", STRAP_SLOT_H > STRAP_W_MAX))
     return rows
 
 

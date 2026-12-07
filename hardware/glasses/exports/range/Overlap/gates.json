@@ -1,0 +1,268 @@
+{
+ "variant": "Overlap",
+ "parts": {
+  "frame": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 10872.1,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "bbox_assembly": [
+    148.0,
+    42.4,
+    57.5
+   ],
+   "bbox_print": [
+    148.0,
+    42.4,
+    57.5
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 0.009994939088348673,
+    "p1": 0.16821791986392762,
+    "p5": 1.4694736151987458,
+    "median": 2.0057634038089,
+    "frac_below_min_wall": 0.07733333333333334
+   },
+   "print_note": "brow-down (front view upright, cylinder axis = Z); tree supports under hinge blocks/endpiece undersides and any rim arch"
+  },
+  "arm_r": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 4201.8,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "bbox_assembly": [
+    11.5,
+    95.0,
+    31.0
+   ],
+   "bbox_print": [
+    31.0,
+    95.0,
+    11.5
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 0.0044094879265314975,
+    "p1": 1.1459091711344673,
+    "p5": 2.399000000000001,
+    "median": 3.9989999999999966,
+    "frac_below_min_wall": 0.018
+   },
+   "print_note": "lying on outer face; flat arms need no supports; wrap arms: tree supports under the lifted tip"
+  },
+  "arm_l": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 4201.8,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "bbox_assembly": [
+    11.5,
+    95.0,
+    31.0
+   ],
+   "bbox_print": [
+    31.0,
+    95.0,
+    11.5
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 0.13169949300279807,
+    "p1": 1.3711739920857786,
+    "p5": 2.4611160811969564,
+    "median": 3.9989999999999966,
+    "frac_below_min_wall": 0.012666666666666666
+   },
+   "print_note": "mirror of arm_r"
+  },
+  "rx_insert": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 1930.7,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "bbox_assembly": [
+    108.6,
+    18.2,
+    39.7
+   ],
+   "bbox_print": [
+    108.6,
+    39.7,
+    18.2
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 1.9538918334038546,
+    "p1": 1.9575875226235506,
+    "p5": 1.9658839996382216,
+    "median": 1.9989999999999997,
+    "frac_below_min_wall": 0.0
+   },
+   "print_note": "front face down; tree supports under ring outer ends + post"
+  },
+  "nose_pad": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 1487.3,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "bbox_assembly": [
+    20.1,
+    8.0,
+    25.7
+   ],
+   "bbox_print": [
+    20.1,
+    25.7,
+    8.0
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 0.8200359709325382,
+    "p1": 0.8200359709325382,
+    "p5": 2.349,
+    "median": 7.9990000000000006,
+    "frac_below_min_wall": 0.02266666666666667
+   },
+   "print_note": "front face down; no supports"
+  },
+  "sensor_pod": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 2575.7,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "bbox_assembly": [
+    12.9,
+    26.3,
+    13.0
+   ],
+   "bbox_print": [
+    13.0,
+    26.3,
+    12.9
+   ],
+   "fits_220": true,
+   "fits_180": true,
+   "z_le_60": true,
+   "wall_sample": {
+    "n": 1500,
+    "min": 0.007039577424066619,
+    "p1": 1.4486871381946438,
+    "p5": 2.571220430637313,
+    "median": 7.999000000000014,
+    "frac_below_min_wall": 0.011333333333333334
+   },
+   "print_note": "outer face down, pin up; no supports"
+  },
+  "lens": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 6397.2,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "bbox_assembly": [
+    138.0,
+    26.7,
+    50.5
+   ],
+   "bbox_print": [
+    138.0,
+    26.7,
+    50.5
+   ]
+  },
+  "lens_flat": {
+   "is_valid": true,
+   "n_solids": 1,
+   "volume_mm3": 6397.3,
+   "mesh_watertight": true,
+   "mesh_winding_consistent": true,
+   "bbox_assembly": [
+    150.3,
+    50.5,
+    1.0
+   ],
+   "bbox_print": [
+    150.3,
+    50.5,
+    1.0
+   ]
+  }
+ },
+ "interference_mm3": {
+  "frame~arm_r": 0,
+  "frame~arm_l": 0,
+  "frame~rx_insert": 0,
+  "frame~nose_pad": 0,
+  "frame~lens": 0,
+  "arm_l~sensor_pod": 0,
+  "rx_insert~nose_pad": 0,
+  "rx_insert~lens": 0,
+  "nose_pad~lens": 0
+ },
+ "wrap": {
+  "base": 5,
+  "R_mm": 106.0,
+  "wrap_at_pupils_deg": 17.3,
+  "target": [
+   15.0,
+   18.0
+  ],
+  "in_target": true,
+  "lens_sheet_strain_pct": 0.47,
+  "lens_flat_width_mm": 150.3
+ },
+ "design_walls_mm": {
+  "brow_front": 2.0,
+  "rear_lip": 1.6,
+  "rim_outer": 1.7,
+  "arm": 4.0,
+  "peg": 2.4,
+  "socket_x": 1.6500000000000001,
+  "socket_z": 1.85,
+  "rx_ring": 2.0,
+  "sleeve": null
+ },
+ "summary": {
+  "valid_manifold_positive": true,
+  "bed220_z60": true,
+  "interference_zero": true,
+  "arm_frame_interference": {
+   "frame~arm_r": 0,
+   "frame~arm_l": 0
+  }
+ },
+ "spec": {
+  "name": "Overlap",
+  "rim": "full_thin_rim",
+  "brow_t": 2.0,
+  "base": 5,
+  "lower": "swept",
+  "arm": "wrap_anchor",
+  "pod": "strap_integrated",
+  "colorway": "matte_black",
+  "color_tip": false,
+  "character": "All-black full rim, 5-base, pod hidden at the strap."
+ }
+}

@@ -51,3 +51,8 @@ yarn-debug.*
 yarn-error.*
 .DS_Store
 Thumbs.db
+
+# hardware build artefacts (regenerate with hardware/glasses/run.sh; shortlisted STEPs live in exports/rev-0.1)
+hardware/glasses/__pycache__/
+hardware/glasses/exports/range/*/_render_meshes/
+hardware/glasses/exports/range/*/assembly.step
