@@ -51,9 +51,7 @@ describe('navigation end to end', () => {
     await fireEvent.press(screen.getByTestId('ovr-share'));
     expect(screen.getByTestId('screen-highlight')).toBeTruthy();
     expect(screen.getByTestId('highlight-window')).toBeTruthy();
-    expect(screen.getByTestId('ffmpeg-command')).toBeTruthy();
-    expect(screen.getByTestId('share-instagram_stories')).toBeTruthy();
-    expect(screen.getByTestId('share-tiktok')).toBeTruthy();
+    expect(screen.getByTestId('share-card')).toBeTruthy();
   });
 
   it('Android hardware back pops the stack and yields at the root', async () => {
