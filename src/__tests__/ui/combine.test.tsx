@@ -4,7 +4,8 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { PoseSourceProvider } from '../../services/cv';
 import type { CuePlayer } from '../../services/audio';
 import { CAMERA_CONSENT, renderNavigator } from './helpers';
-import { CONSENT_POLICY_VERSION } from '../../types/contracts';
+import { CONSENT_POLICY_VERSION, type DrillResult } from '../../types/contracts';
+import * as AppStateModule from '../../state/AppStateContext';
 
 const mockProviders: PoseSourceProvider[] = [];
 jest.mock('../../services/cv/poseSource', () => {
@@ -65,8 +66,8 @@ describe('CombineDrillScreen', () => {
 
   it('simulate OFF shows the Dev Client notice instead of starting', async () => {
     await renderNavigator({ initialRoute: 'Combine', initial: { consents: [CAMERA_CONSENT] } });
-    expect(screen.getByTestId('simulate-toggle').props.accessibilityState).toEqual({
-      checked: false,
+    expect(screen.getByTestId('simulate-toggle').props.accessibilityState).toMatchObject({
+      selected: false,
     });
     await fireEvent.press(screen.getByTestId('drill-start'));
     expect(screen.getByTestId('drill-notice')).toHaveTextContent(/Dev Client build/);
@@ -247,6 +248,33 @@ describe('CombineDrillScreen', () => {
     expect(screen.getByTestId('telemetry-phase')).toHaveTextContent('IDLE');
     expect(screen.getByTestId('pose-source')).not.toHaveTextContent('MOCK');
     expect(isDisabled('drill-start')).toBe(false);
+  });
+
+  it('view-results double-tap saves the result once', async () => {
+    const real = AppStateModule.useAppState;
+    const completeSpy = jest.fn();
+    const spy = jest.spyOn(AppStateModule, 'useAppState').mockImplementation(() => {
+      const app = real();
+      return {
+        ...app,
+        completeDrill: (r: DrillResult) => {
+          completeSpy(r);
+          app.completeDrill(r);
+        },
+      };
+    });
+    await renderNavigator({ initialRoute: 'Combine', initial: { consents: [CAMERA_CONSENT] } });
+    await fireEvent.press(screen.getByTestId('simulate-toggle'));
+    await fireEvent.press(screen.getByTestId('drill-start'));
+    await advance(40000);
+    const btn = screen.getByTestId('drill-view-results');
+    await act(async () => {
+      fireEvent.press(btn);
+      fireEvent.press(btn);
+    });
+    expect(completeSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('screen-ovr')).toBeTruthy();
+    spy.mockRestore();
   });
 
   it('exposes policy version constant used for consent records', () => {

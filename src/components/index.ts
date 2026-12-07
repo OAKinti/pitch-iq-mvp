@@ -10,4 +10,5 @@ export {
 } from './HudPrimitives';
 export { NavBackButton } from './NavBackButton';
 export { SkeletonOverlay, type SkeletonOverlayProps } from './SkeletonOverlay';
+export { FilmStage, type FilmStageProps } from './FilmStage';
 export { OvrSticker, type OvrStickerProps } from './OvrSticker';
