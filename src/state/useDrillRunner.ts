@@ -21,6 +21,7 @@ import {
 
 export interface DrillRunnerOptions {
   simulate: boolean;
+  film?: boolean;
   consentGranted: boolean;
   liveAllowed: boolean;
   seed?: number;
@@ -95,6 +96,7 @@ export function useDrillRunner(drillType: DrillType, opts: DrillRunnerOptions): 
     const o = optsRef.current;
     const selection = selectPoseSource({
       simulate: o.simulate,
+      ...(o.film === undefined ? {} : { film: o.film }),
       consentGranted: o.consentGranted,
       liveAllowed: o.liveAllowed,
       nativeAvailable: o.nativeAvailable ?? isMediapipeAvailable(),
