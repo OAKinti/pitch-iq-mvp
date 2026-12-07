@@ -8,6 +8,7 @@ import { CombineDrillScreen } from '../screens/CombineDrillScreen';
 import { OVRCardScreen } from '../screens/OVRCardScreen';
 import { GroupSessionScreen } from '../screens/GroupSessionScreen';
 import { HighlightShareScreen } from '../screens/HighlightShareScreen';
+import { FramesScreen } from '../screens/FramesScreen';
 
 export type { RouteName } from './NavigationContext';
 export { useNavigation } from './NavigationContext';
@@ -18,6 +19,7 @@ const SCREENS: Record<RouteName, React.ComponentType> = {
   OVRCard: OVRCardScreen,
   GroupSession: GroupSessionScreen,
   HighlightShare: HighlightShareScreen,
+  Frames: FramesScreen,
 };
 
 export function AppNavigator({ initialRoute = 'Onboarding' }: { initialRoute?: RouteName }) {
