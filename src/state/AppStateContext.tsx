@@ -364,12 +364,19 @@ export function AppStateProvider({
       if (lastProfileKey.current === key) return;
       lastProfileKey.current = key;
       enqueue('profile', (uid) =>
-        repository.saveProfile(uid, {
-          displayName: DEFAULT_DISPLAY_NAME,
-          ageBracket: bracket,
-          position: pos,
-          persona: coach,
-        }),
+        repository
+          .saveProfile(uid, {
+            displayName: DEFAULT_DISPLAY_NAME,
+            ageBracket: bracket,
+            position: pos,
+            persona: coach,
+          })
+          .catch((error: unknown) => {
+            // A failed save must not latch the key, or a retry with the same fields is skipped and
+            // later consent/drill inserts fail the profiles FK.
+            if (lastProfileKey.current === key) lastProfileKey.current = null;
+            throw error;
+          }),
       );
     },
     [repository, enqueue],

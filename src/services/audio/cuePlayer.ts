@@ -139,6 +139,9 @@ export function createCuePlayer(opts: {
       const player = players.get(id);
       if (!player) {
         if (opts.speech && opts.cueText) {
+          // Latest wins across both channels: a cached clip must not overlap the spoken cue.
+          if (current) stopPlayer(current);
+          current = null;
           try {
             return opts.speech.say(opts.cueText(id), activePersona);
           } catch {
@@ -148,6 +151,7 @@ export function createCuePlayer(opts: {
         return false;
       }
       try {
+        safe(() => opts.speech?.stop()); // latest wins: silence any spoken cue first
         if (current && current !== player) stopPlayer(current);
         current = null;
         safe(() => player.seekTo(0)); // FAIL-8: an async seekTo rejection must not go unhandled

@@ -167,6 +167,16 @@ describe('createClipCursor', () => {
     expect(cursor.next(100).map((f) => f.timestampMs)).toEqual([433, 466]);
   });
 
+  it('keeps timestamps strictly increasing across a loop when durationMs under-reports the last frame', () => {
+    const json = { ...makeClipJson(10, 30), durationMs: 100 }; // last frame is at 300 ms
+    const clip = parsePoseClip(json)!;
+    const cursor = createClipCursor(clip);
+    const first = cursor.next(300).map((f) => f.timestampMs);
+    const looped = cursor.next(0).map((f) => f.timestampMs);
+    expect(looped[0]).toBeGreaterThan(first[first.length - 1]!);
+    expect(looped[0]).toBe(300 + 33); // stride = max(100, 300) + 33
+  });
+
   it('caps a single step to the last MAX_FRAMES_PER_STEP (90) frames and supports reset()', () => {
     expect(MAX_FRAMES_PER_STEP).toBe(90);
     const clip = parsePoseClip(makeClipJson(120, 30))!;

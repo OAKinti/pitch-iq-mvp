@@ -99,6 +99,10 @@ export function parsePoseClip(json: unknown): PoseClip | null {
 /** Create a playback cursor that yields clip frames in (lastVideoTimeMs, videoTimeMs]. */
 export function createClipCursor(clip: PoseClip): ClipCursor {
   const frameIntervalMs = Math.round(1000 / clip.fps);
+  // Loop stride covers the last frame even if durationMs under-reports it, so re-stamped
+  // timestamps stay strictly increasing across loops.
+  const lastFrameMs = clip.frames[clip.frames.length - 1]?.timestampMs ?? 0;
+  const loopStrideMs = Math.max(clip.durationMs, lastFrameMs) + frameIntervalMs;
   let lastVideoTimeMs = -Infinity;
   let loopOffsetMs = 0;
 
@@ -109,7 +113,7 @@ export function createClipCursor(clip: PoseClip): ClipCursor {
       }
 
       if (videoTimeMs < lastVideoTimeMs - SEEK_BACK_THRESHOLD_MS) {
-        loopOffsetMs += clip.durationMs + frameIntervalMs;
+        loopOffsetMs += loopStrideMs;
         lastVideoTimeMs = -Infinity;
       }
 

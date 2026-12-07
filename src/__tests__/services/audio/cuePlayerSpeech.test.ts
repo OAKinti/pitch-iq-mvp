@@ -41,6 +41,23 @@ describe('createCuePlayer speech fallback', () => {
     expect(speech.say).not.toHaveBeenCalled();
   });
 
+  it('never overlaps channels: a clip silences speech and spoken cues stop the active clip', async () => {
+    const { deps, players } = makeDeps();
+    const sources: CueSourceMap = { captain: { ready_go: 42 }, drill_sergeant: {}, hype: {} };
+    const speech = { say: jest.fn(() => true), stop: jest.fn() };
+    const player = createCuePlayer({ sources, deps, speech, cueText });
+    await player.prepare('captain');
+    const clip = players[0]!;
+    clip.pause.mockClear();
+
+    expect(player.play('ready_go')).toBe(true); // clip starts -> speech stopped first
+    expect(speech.stop).toHaveBeenCalledTimes(1);
+
+    expect(player.play('halfway')).toBe(true); // no clip -> spoken, active clip paused
+    expect(clip.pause).toHaveBeenCalledTimes(1);
+    expect(speech.say).toHaveBeenCalledWith('Cue: halfway', 'captain');
+  });
+
   it('uses speech fallback when no cached clip exists and returns its result', async () => {
     const { deps } = makeDeps();
     const sources: CueSourceMap = { captain: {}, drill_sergeant: {}, hype: {} };
