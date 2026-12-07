@@ -232,6 +232,7 @@
   "pod": "none",
   "colorway": "white",
   "color_tip": false,
-  "character": "Lightest read: 1.6 brow, flatter 5-base, white."
+  "character": "Lightest read: 1.6 brow, flatter 5-base, white.",
+  "soft": false
  }
 }

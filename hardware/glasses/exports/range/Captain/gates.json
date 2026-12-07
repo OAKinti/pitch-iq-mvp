@@ -263,6 +263,7 @@
   "pod": "temple_integrated",
   "colorway": "black_cyan",
   "color_tip": false,
-  "character": "Full thin rim, heavier brow, temple sensor pod \u2014 the 'smart' flagship read."
+  "character": "Full thin rim, heavier brow, temple sensor pod \u2014 the 'smart' flagship read.",
+  "soft": false
  }
 }

@@ -233,6 +233,7 @@
   "pod": "none",
   "colorway": "white",
   "color_tip": false,
-  "character": "Clean white half rim, flat lower edge, no pod."
+  "character": "Clean white half rim, flat lower edge, no pod.",
+  "soft": false
  }
 }

@@ -322,6 +322,7 @@
   "pod": "strap_integrated",
   "colorway": "matte_black",
   "color_tip": true,
-  "character": "Rimless-look with the heavy 2.5 brow; matte black, strap pod."
+  "character": "Rimless-look with the heavy 2.5 brow; matte black, strap pod.",
+  "soft": false
  }
 }

@@ -24,8 +24,10 @@ interface FrameVariant {
   image: ImageSourcePropType;
 }
 
-/* Source of truth: hardware/glasses/VARIANTS.md (Rev-0.1). Strike is the default first card. */
+/* Source of truth: hardware/glasses/VARIANTS.md. Rondo-Soft (Rev-0.2, the printed demo frame) is the
+   default first card; the Rev-0.1 range follows. */
 const VARIANTS: readonly FrameVariant[] = [
+  { name: 'Rondo-Soft', rim: 'Full thin rim', base: 5, pod: 'none', image: require('../../assets/frames/rondo-soft.png') },
   { name: 'Strike', rim: 'Rimless', base: 6, pod: 'none', image: require('../../assets/frames/strike.png') },
   { name: 'Captain', rim: 'Full thin rim', base: 6, pod: 'temple', image: require('../../assets/frames/captain.png') },
   { name: 'Engine', rim: 'Half rim', base: 6, pod: 'strap', image: require('../../assets/frames/engine.png') },

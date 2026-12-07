@@ -323,6 +323,7 @@
   "pod": "temple_integrated",
   "colorway": "black_lime",
   "color_tip": true,
-  "character": "5-base half rim, swept edge, temple pod and lime tips."
+  "character": "5-base half rim, swept edge, temple pod and lime tips.",
+  "soft": false
  }
 }

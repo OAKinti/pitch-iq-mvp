@@ -263,6 +263,7 @@
   "pod": "temple_integrated",
   "colorway": "black_cyan",
   "color_tip": false,
-  "character": "Half rim, wrap arms, cyan temple pod."
+  "character": "Half rim, wrap arms, cyan temple pod.",
+  "soft": false
  }
 }

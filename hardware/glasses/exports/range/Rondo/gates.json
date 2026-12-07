@@ -293,6 +293,7 @@
   "pod": "none",
   "colorway": "white",
   "color_tip": true,
-  "character": "Thin full rim in white with colour-pop tips."
+  "character": "Thin full rim in white with colour-pop tips.",
+  "soft": false
  }
 }

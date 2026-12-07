@@ -292,6 +292,7 @@
   "pod": "none",
   "colorway": "black_cyan",
   "color_tip": true,
-  "character": "Thinnest 6-base wrap with cyan tips \u2014 the stealth pick."
+  "character": "Thinnest 6-base wrap with cyan tips \u2014 the stealth pick.",
+  "soft": false
  }
 }

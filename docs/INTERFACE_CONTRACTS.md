@@ -143,7 +143,7 @@ Screens (all in `src/screens/`), each with a root `testID`:
 | `OVRCardScreen` | `screen-ovr` | `ovr-value`, `ovr-band`, `attr-<key>`, `badge-<id>`, `archetype-0`, `debrief-text`, `ovr-share`, `ovr-group`, `ovr-frames` |
 | `GroupSessionScreen` | `screen-group` | `leaderboard-row-<userId>`, `crown-performance`, `crown-consistency`, `rivalry-objective` |
 | `HighlightShareScreen` | `screen-highlight` | `highlight-window`, `ovr-sticker`, `share-card`, `share-done`, `share-age-locked` (Dec 7 demo day, DD-G4: `ffmpeg-command`, `share-instagram_stories`, `share-instagram_reels`, `share-tiktok`, `share-summary` removed with the per-platform handoff UI; OS share sheet only. UI testIDs only, no type change, so `CONTRACT_VERSION` is unchanged) |
-| `FramesScreen` | `screen-frames` | `frames-gallery`, `frame-card-<name>` (12 lowercase variant names), `frames-indicator`, `frames-waitlist`, `frames-waitlist-done`, `frames-footnote` (DD-D1; UI only, `CONTRACT_VERSION` unchanged) |
+| `FramesScreen` | `screen-frames` | `frames-gallery`, `frame-card-<name>` (13 lowercase variant names; `rondo-soft` first), `frames-indicator`, `frames-waitlist`, `frames-waitlist-done`, `frames-footnote` (DD-D1; UI only, `CONTRACT_VERSION` unchanged) |
 
 Navigation: `src/navigation/AppNavigator.tsx` exports `AppNavigator` and `type RouteName`.
 App state: `src/state/AppStateContext.tsx` (onboarding profile, consents, latest results, OVR).

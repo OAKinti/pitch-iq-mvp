@@ -263,6 +263,7 @@
   "pod": "strap_integrated",
   "colorway": "matte_black",
   "color_tip": false,
-  "character": "All-black full rim, 5-base, pod hidden at the strap."
+  "character": "All-black full rim, 5-base, pod hidden at the strap.",
+  "soft": false
  }
 }

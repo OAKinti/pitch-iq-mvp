@@ -232,6 +232,7 @@
   "pod": "none",
   "colorway": "black_lime",
   "color_tip": false,
-  "character": "The default: rimless-look shield, thin brow, aggressive swept lower edge."
+  "character": "The default: rimless-look shield, thin brow, aggressive swept lower edge.",
+  "soft": false
  }
 }

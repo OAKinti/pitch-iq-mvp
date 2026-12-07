@@ -323,6 +323,7 @@
   "pod": "strap_integrated",
   "colorway": "black_lime",
   "color_tip": true,
-  "character": "Half rim + wrap arms, lime colour-pop tips, pod at the strap anchor."
+  "character": "Half rim + wrap arms, lime colour-pop tips, pod at the strap anchor.",
+  "soft": false
  }
 }

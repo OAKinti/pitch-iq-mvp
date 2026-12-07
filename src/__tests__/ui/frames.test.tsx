@@ -4,7 +4,7 @@ import { renderNavigator, simulateResult } from './helpers';
 
 const ball = simulateResult('ball_mastery');
 const NAMES = [
-  'strike', 'captain', 'engine', 'pivot', 'volley', 'nutmeg',
+  'rondo-soft', 'strike', 'captain', 'engine', 'pivot', 'volley', 'nutmeg',
   'overlap', 'libero', 'rondo', 'panenka', 'tiki', 'gaffer',
 ];
 
@@ -34,12 +34,12 @@ describe('Frames screen (DD-D1)', () => {
     expect(screen.getByTestId('screen-ovr')).toBeTruthy();
   });
 
-  it('renders all 12 variant cards with Strike first', async () => {
+  it('renders all 13 variant cards with the printed Rondo-Soft first', async () => {
     await openFrames();
     for (const n of NAMES) expect(screen.getByTestId(`frame-card-${n}`)).toBeTruthy();
     expect(screen.getAllByText('Rimless · 6-base · no pod')).toHaveLength(2);
     expect(screen.getByText('Half rim · 6-base · strap pod')).toBeTruthy();
-    expect(screen.getByTestId('frames-indicator').props.accessibilityLabel).toBe('Frame 1 of 12');
+    expect(screen.getByTestId('frames-indicator').props.accessibilityLabel).toBe('Frame 1 of 13');
   });
 
   it('shows the three callouts and says the sensor pod is not live', async () => {
@@ -53,11 +53,11 @@ describe('Frames screen (DD-D1)', () => {
     await openFrames();
     await fireEvent.press(screen.getByTestId('frames-waitlist'));
     expect(screen.getByTestId('frames-waitlist-done')).toBeTruthy();
-    expect(screen.getByText("You're on the list — Strike")).toBeTruthy();
+    expect(screen.getByText("You're on the list — Rondo-Soft")).toBeTruthy();
     const raw = await AsyncStorage.getItem('pitchiq.framesWaitlist');
     const stored = JSON.parse(raw ?? 'null') as Record<string, string>;
     expect(Object.keys(stored).sort()).toEqual(['at', 'variant']);
-    expect(stored.variant).toBe('Strike');
+    expect(stored.variant).toBe('Rondo-Soft');
     expect(new Date(stored.at ?? '').toISOString()).toBe(stored.at);
   });
 

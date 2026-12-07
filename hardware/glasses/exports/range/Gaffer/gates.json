@@ -293,6 +293,7 @@
   "pod": "none",
   "colorway": "matte_black",
   "color_tip": true,
-  "character": "Most structured: full rim, 2.5 brow, wrap arms, black tips."
+  "character": "Most structured: full rim, 2.5 brow, wrap arms, black tips.",
+  "soft": false
  }
 }
