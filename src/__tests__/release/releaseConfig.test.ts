@@ -155,6 +155,8 @@ describe('release config', () => {
       'expo-asset',
       // Nov 25: memory-safe gradle.properties for EAS (first build OOM-killed the Gradle daemon)
       './plugins/withGradleMemory',
+      // Dec 7 (demo day): Film Mode playback; expo-video ships in Expo Go SDK 58
+      'expo-video',
     ]);
     expect(opts('expo-build-properties').android.minSdkVersion).toBe(26);
     const audio = opts('expo-audio');
