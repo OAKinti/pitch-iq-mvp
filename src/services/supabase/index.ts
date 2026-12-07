@@ -5,6 +5,8 @@ export {
   SupabaseRepository,
   DEMO_GROUP_ID,
   DEMO_USER_ID,
+  BOT_ID_PREFIX,
+  isBotUserId,
   type PitchIqRepository,
   type ProfileInput,
   type SyncStatus,

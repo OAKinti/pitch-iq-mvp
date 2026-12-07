@@ -468,3 +468,61 @@ describe('invite links (repository)', () => {
     expect(await new SupabaseRepository(boom).joinGroupByInvite('X')).toEqual({ ok: false, reason: 'offline' });
   });
 });
+
+describe('SupabaseRepository squad (DD-S3)', () => {
+  const clientWith = (rpc: jest.Mock, extra: Record<string, unknown> = {}) =>
+    ({ rpc, ...extra }) as unknown as SupabaseClient;
+
+  it('createDemoSquad returns the group id, maps server errors, never throws', async () => {
+    const rpc = jest
+      .fn()
+      .mockResolvedValueOnce({ data: 'g-1', error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: 'parental_consent_required' } })
+      .mockResolvedValueOnce({ data: null, error: { message: 'profile_required' } })
+      .mockRejectedValueOnce(new Error('net'));
+    const repo = new SupabaseRepository(clientWith(rpc));
+    expect(await repo.createDemoSquad()).toEqual({ ok: true, groupId: 'g-1' });
+    expect(rpc).toHaveBeenCalledWith('create_demo_squad', {});
+    expect(await repo.createDemoSquad()).toEqual({ ok: false, reason: 'parental_consent_required' });
+    expect(await repo.createDemoSquad()).toEqual({ ok: false, reason: 'profile_required' });
+    expect(await repo.createDemoSquad()).toEqual({ ok: false, reason: 'offline' });
+  });
+
+  it('listGroupMembers appends flagged bot rivals from squad_bot_stats', async () => {
+    const rpc = jest.fn(async (fn: string) =>
+      fn === 'squad_member_names'
+        ? { data: [{ user_id: 'u1', display_name: 'Me' }], error: null }
+        : {
+            data: [
+              { bot_id: 'b1', display_name: 'Maya', best_ovr: '78.4', active_days: ['2026-11-21', '2026-11-20'] },
+            ],
+            error: null,
+          },
+    );
+    const results = { data: [], error: null };
+    const chain: Record<string, unknown> = {};
+    chain.select = () => chain;
+    chain.eq = () => Promise.resolve(results);
+    const repo = new SupabaseRepository(clientWith(rpc as unknown as jest.Mock, { from: () => chain }));
+    const members = await repo.listGroupMembers('g-1');
+    expect(members.map((m) => m.userId)).toEqual(['bot:b1', 'u1']);
+    expect(members[0]).toEqual({
+      userId: 'bot:b1',
+      displayName: 'Maya',
+      bestOvr: 78.4,
+      activeDays: ['2026-11-20', '2026-11-21'],
+    });
+  });
+
+  it('a failing bot RPC leaves the real leaderboard intact', async () => {
+    const rpc = jest.fn(async (fn: string) => {
+      if (fn === 'squad_bot_stats') throw new Error('missing');
+      return { data: [{ user_id: 'u1', display_name: 'Me' }], error: null };
+    });
+    const chain: Record<string, unknown> = {};
+    chain.select = () => chain;
+    chain.eq = () => Promise.resolve({ data: [], error: null });
+    const repo = new SupabaseRepository(clientWith(rpc as unknown as jest.Mock, { from: () => chain }));
+    expect((await repo.listGroupMembers('g-1')).map((m) => m.userId)).toEqual(['u1']);
+  });
+});

@@ -3,7 +3,7 @@ import { Share, StyleSheet, Text, View } from 'react-native';
 import { HudButton, HudPanel, NavBackButton, ScreenFrame, SectionLabel } from '../components';
 import { useAppState } from '../state/AppStateContext';
 import { computeCrowns, computeRivalry } from '../domain';
-import { DEMO_USER_ID } from '../services';
+import { DEMO_USER_ID, isBotUserId } from '../services';
 import type { GroupMemberStat } from '../types/contracts';
 import { borders, colors, radii, sizes, spacing, typography } from '../theme/tokens';
 
@@ -24,6 +24,7 @@ function activeDaysInWindow(member: GroupMemberStat, now: Date): number {
 export function GroupSessionScreen() {
   const {
     repository,
+    groupRepository,
     now,
     groupId,
     requiresParent,
@@ -36,7 +37,7 @@ export function GroupSessionScreen() {
   } = useAppState();
   const parentLocked = requiresParent && !hasConsent('parental_verified');
   // The signed-in user (anonymous auth, D-9A); Demo Mode resolves to the demo id.
-  const meId = userId ?? DEMO_USER_ID;
+  const meId = groupRepository === repository ? (userId ?? DEMO_USER_ID) : DEMO_USER_ID;
   const [members, setMembers] = useState<GroupMemberStat[]>([]);
   const [inviteError, setInviteError] = useState(false);
 
@@ -54,13 +55,13 @@ export function GroupSessionScreen() {
   useEffect(() => {
     let active = true;
     snapshotSeen.current = false;
-    repository
+    groupRepository
       .listGroupMembers(groupId)
       .then((m) => {
         if (active && !snapshotSeen.current) setMembers(m);
       })
       .catch(() => undefined);
-    const unsubscribe = repository.subscribeToGroup(groupId, (m) => {
+    const unsubscribe = groupRepository.subscribeToGroup(groupId, (m) => {
       snapshotSeen.current = true;
       if (active) setMembers(m);
     });
@@ -68,7 +69,7 @@ export function GroupSessionScreen() {
       active = false;
       unsubscribe();
     };
-  }, [repository, groupId]);
+  }, [groupRepository, groupId]);
 
   const ranked = useMemo(() => [...members].sort((a, b) => b.bestOvr - a.bestOvr), [members]);
   const clock = now();
@@ -175,6 +176,11 @@ export function GroupSessionScreen() {
           >
             <Text style={[styles.rank, m.userId === meId && styles.rankMe]}>{i + 1}</Text>
             <Text style={styles.name}>{m.displayName}</Text>
+            {isBotUserId(m.userId) ? (
+              <Text testID={`leaderboard-bot-${m.userId}`} style={styles.botTag}>
+                BOT
+              </Text>
+            ) : null}
             <Text style={styles.score}>{m.bestOvr.toFixed(1)}</Text>
           </View>
         ))}
@@ -222,6 +228,12 @@ const styles = StyleSheet.create({
     ...typography.tabular,
   },
   rankMe: { color: colors.textSecondary },
+  botTag: {
+    color: colors.textMuted,
+    fontFamily: typography.family.mono,
+    fontSize: typography.size.caption,
+    letterSpacing: typography.letterSpacing.wide,
+  },
   name: { flex: 1, color: colors.textPrimary, fontSize: typography.size.bodyLg },
   score: {
     color: colors.accent,
