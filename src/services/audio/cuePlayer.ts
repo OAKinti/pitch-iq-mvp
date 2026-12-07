@@ -17,6 +17,11 @@ export interface CuePlayerDeps {
   setAudioMode(mode: Record<string, unknown>): Promise<void>;
 }
 
+export interface CueSpeechFallback {
+  say(text: string, persona: CoachPersona): boolean;
+  stop(): void;
+}
+
 export interface CuePlayer {
   prepare(persona: CoachPersona): Promise<void>;
   play(id: CueId): boolean;
@@ -55,7 +60,12 @@ function safe(fn: () => unknown): void {
   }
 }
 
-export function createCuePlayer(opts: { sources: CueSourceMap; deps?: CuePlayerDeps }): CuePlayer {
+export function createCuePlayer(opts: {
+  sources: CueSourceMap;
+  deps?: CuePlayerDeps;
+  speech?: CueSpeechFallback;
+  cueText?: (id: CueId) => string;
+}): CuePlayer {
   const deps = opts.deps ?? defaultDeps();
   let players = new Map<CueId, AudioPlayerLike>();
   let persona: CoachPersona | null = null;
@@ -124,9 +134,19 @@ export function createCuePlayer(opts: { sources: CueSourceMap; deps?: CuePlayerD
     },
 
     play(id) {
-      if (persona === null) return false;
+      const activePersona = persona;
+      if (activePersona === null) return false;
       const player = players.get(id);
-      if (!player) return false;
+      if (!player) {
+        if (opts.speech && opts.cueText) {
+          try {
+            return opts.speech.say(opts.cueText(id), activePersona);
+          } catch {
+            return false;
+          }
+        }
+        return false;
+      }
       try {
         if (current && current !== player) stopPlayer(current);
         current = null;
@@ -142,6 +162,7 @@ export function createCuePlayer(opts: { sources: CueSourceMap; deps?: CuePlayerD
     stopAll() {
       if (current) stopPlayer(current);
       current = null;
+      safe(() => opts.speech?.stop());
     },
 
     reassertAudioMode: applyMode,
@@ -150,6 +171,7 @@ export function createCuePlayer(opts: { sources: CueSourceMap; deps?: CuePlayerD
       generation++;
       persona = null;
       disposePlayers();
+      safe(() => opts.speech?.stop());
     },
   };
 }
