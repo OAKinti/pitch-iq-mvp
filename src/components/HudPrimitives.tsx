@@ -137,7 +137,7 @@ export function HudButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      disabled={disabled}
+      disabled={disabled ? true : undefined}
       onPress={disabled ? undefined : onPress}
       onPressIn={() => {
         if (reduced) return;
@@ -217,21 +217,24 @@ export function OptionChip({
   selected,
   onPress,
   testID,
+  disabled = false,
 }: {
   label: string;
   sublabel?: string;
   selected: boolean;
   onPress: () => void;
   testID: string;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       testID={testID}
       accessibilityRole="radio"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      accessibilityState={disabled ? { selected, disabled } : { selected }}
+      disabled={disabled ? true : undefined}
       onPress={onPress}
-      style={[styles.chip, selected && styles.chipSelected]}
+      style={[styles.chip, selected && styles.chipSelected, disabled && styles.chipDisabled]}
     >
       <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>{label}</Text>
       {sublabel ? <Text style={styles.chipSub}>{sublabel}</Text> : null}
@@ -400,6 +403,7 @@ const styles = StyleSheet.create({
     gap: spacing.xxs,
   },
   chipSelected: { borderColor: colors.accent, backgroundColor: colors.accentDim },
+  chipDisabled: { opacity: opacity.disabled },
   chipLabel: {
     color: colors.textPrimary,
     fontFamily: typography.family.mono,

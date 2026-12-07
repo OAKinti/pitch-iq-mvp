@@ -155,6 +155,8 @@ describe('release config', () => {
       'expo-asset',
       // Nov 25: memory-safe gradle.properties for EAS (first build OOM-killed the Gradle daemon)
       './plugins/withGradleMemory',
+      // DD-S2: Film Mode playback (added by npx expo install expo-video)
+      'expo-video',
     ]);
     expect(opts('expo-build-properties').android.minSdkVersion).toBe(26);
     const audio = opts('expo-audio');

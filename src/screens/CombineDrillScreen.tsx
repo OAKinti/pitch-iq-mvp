@@ -1,9 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   HudButton,
   HudPanel,
-  HudToggle,
   NavBackButton,
   OptionChip,
   ScreenFrame,
@@ -14,14 +13,19 @@ import { useNavigation } from '../navigation/NavigationContext';
 import { useAppState } from '../state/AppStateContext';
 import { useDrillRunner } from '../state/useDrillRunner';
 import { SkeletonOverlay } from '../components/SkeletonOverlay';
+import { FilmStage } from '../components/FilmStage';
 import { MediapipePoseView } from '../services/cv';
-import type { DrillType } from '../types/contracts';
+import { getFilmClip } from '../services/cv/filmClips';
+import type { DrillResult, DrillType } from '../types/contracts';
 import { borders, colors, radii, sizes, spacing, typography } from '../theme/tokens';
 
 const DRILLS: readonly { id: DrillType; label: string; sub: string }[] = [
   { id: 'ball_mastery', label: 'Ball Mastery', sub: '30 s touches, both feet' },
   { id: 'agility_shuttle', label: 'Agility Shuttle', sub: '6 legs, turn sharp' },
 ];
+
+type SourceMode = 'film' | 'simulate' | 'live';
+const FILM_MISSING = 'Film clip not added yet';
 
 const MIN_FRAMING_QUALITY = 0.5;
 const BACKGROUND_NOTICE = 'Drill cancelled because the app left the foreground. Start again.';
@@ -52,7 +56,12 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
   const app = useAppState();
   const nav = useNavigation();
   const [drill, setDrill] = useState<DrillType>('ball_mastery');
-  const [simulate, setSimulate] = useState(false);
+  const [choice, setChoice] = useState<SourceMode | null>(null);
+  const filmClip = useMemo(() => getFilmClip(drill), [drill]);
+  const defaultMode: SourceMode = filmClip ? 'film' : 'live';
+  const picked = choice ?? defaultMode;
+  const mode: SourceMode = picked === 'film' && !filmClip ? 'live' : picked;
+  const simulate = mode === 'simulate';
   const [notice, setNotice] = useState<string | null>(null);
   const hasConsent = app.hasConsent('camera_skeletal_tracking');
   const parentLocked = app.requiresParent && !app.hasConsent('parental_verified');
@@ -62,6 +71,7 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
       cuePlayer.play(id); // false (no clip) is fine: the caption still shows
     },
     simulate,
+    film: mode === 'film',
     consentGranted: hasConsent,
     liveAllowed: !parentLocked,
     ...(seed === undefined ? {} : { seed }),
@@ -88,10 +98,11 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
     setDrill(next);
   };
 
-  const changeSimulate = (next: boolean) => {
+  const changeMode = (next: SourceMode) => {
     runner.reset(); // CON-2: one drill, one provider kind
     setNotice(null);
-    setSimulate(next);
+    // Pressing the selected Simulate chip again switches back to the default source.
+    setChoice(next === 'simulate' && mode === 'simulate' ? null : next);
   };
 
   const start = () => {
@@ -100,8 +111,10 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
     runner.start();
   };
 
+  const completedResult = useRef<DrillResult | null>(null);
   const viewResults = () => {
-    if (!result) return;
+    if (!result || completedResult.current === result) return; // double-tap guard
+    completedResult.current = result;
     app.completeDrill(result);
     nav.navigate('OVRCard');
   };
@@ -132,13 +145,45 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
         ))}
       </View>
 
-      <HudToggle
-        testID="simulate-toggle"
-        label="Simulate Live Drill"
-        value={simulate}
-        onChange={changeSimulate}
-      />
+      <View style={styles.wrapRow}>
+        <View style={styles.third}>
+          <OptionChip
+            testID="source-film"
+            label="Film"
+            {...(filmClip ? {} : { sublabel: FILM_MISSING })}
+            selected={mode === 'film'}
+            disabled={!filmClip}
+            onPress={() => changeMode('film')}
+          />
+        </View>
+        <View style={styles.third}>
+          <OptionChip
+            testID="simulate-toggle"
+            label="Simulate"
+            selected={mode === 'simulate'}
+            onPress={() => changeMode('simulate')}
+          />
+        </View>
+        <View style={styles.third}>
+          <OptionChip
+            testID="source-live"
+            label="Live camera"
+            selected={mode === 'live'}
+            onPress={() => changeMode('live')}
+          />
+        </View>
+      </View>
 
+      {mode === 'film' && filmClip ? (
+        <FilmStage
+          testID="drill-stage"
+          video={filmClip.video}
+          clip={filmClip.clip}
+          provider={provider}
+          running={running}
+          frame={latestFrame}
+        />
+      ) : (
       <View testID="drill-stage" style={styles.stage}>
         {sourceKind === 'mediapipe' && provider && running ? (
           <MediapipePoseView
@@ -151,6 +196,7 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
         <SkeletonOverlay frame={latestFrame} mirrored={sourceKind === 'mediapipe'} />
         {!latestFrame ? <Text style={styles.stageHint}>Skeleton joints appear here</Text> : null}
       </View>
+      )}
 
       <View style={styles.framing}>
         <SectionLabel
@@ -184,7 +230,15 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
           <TelemetryReadout
             testID="pose-source"
             label="Source"
-            value={sourceKind === 'mediapipe' ? 'LIVE' : sourceKind === 'mock' ? 'MOCK' : '—'}
+            value={
+              sourceKind === 'mock'
+                ? 'MOCK'
+                : sourceKind === 'mediapipe'
+                  ? mode === 'film'
+                    ? 'FILM'
+                    : 'LIVE'
+                  : '—'
+            }
           />
           <TelemetryReadout
             testID="telemetry-timer"
@@ -226,6 +280,7 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
 const styles = StyleSheet.create({
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   half: { width: '48%' },
+  third: { width: '31%' },
   stage: {
     width: '100%',
     aspectRatio: sizes.stageAspect,

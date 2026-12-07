@@ -45,3 +45,39 @@ jest.mock('expo-mediapipe-pose', () => ({}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+// expo-video (DD-S2): fake players record play/pause and let tests emit timeUpdate; VideoView is a host View.
+jest.mock('expo-video', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const players = [];
+  const makePlayer = () => {
+    const handlers = {};
+    const p = {
+      loop: false,
+      muted: false,
+      currentTime: 0,
+      timeUpdateEventInterval: 0,
+      play: jest.fn(),
+      pause: jest.fn(),
+      addListener: jest.fn((event, cb) => {
+        (handlers[event] = handlers[event] || []).push(cb);
+        return { remove: jest.fn(() => { handlers[event] = handlers[event].filter((h) => h !== cb); }) };
+      }),
+      __emit: (event, payload) => (handlers[event] || []).slice().forEach((h) => h(payload)),
+    };
+    players.push(p);
+    return p;
+  };
+  return {
+    __players: players,
+    useVideoPlayer: (_source, setup) => {
+      const ref = React.useRef(null);
+      if (!ref.current) {
+        ref.current = makePlayer();
+        if (setup) setup(ref.current);
+      }
+      return ref.current;
+    },
+    VideoView: ({ player, ...props }) => React.createElement(View, props),
+  };
+});
