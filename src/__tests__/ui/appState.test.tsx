@@ -61,6 +61,10 @@ function fakeRepo(): jest.Mocked<PitchIqRepository> {
       ok: true as const,
       groupId: 'g',
     })),
+    createDemoSquad: jest.fn<Promise<JoinResult>, [string?]>(async () => ({
+      ok: true as const,
+      groupId: 'squad-1',
+    })),
   };
 }
 
@@ -250,6 +254,21 @@ describe('AppStateProvider auth and sync', () => {
     expect(app.debrief?.text).toBe('newer');
     await act(async () => resolvers[0]?.(textDebrief('stale')));
     expect(app.debrief?.text).toBe('newer');
+  });
+
+  it('DD-S3: an older drill debrief arriving while the newer one is pending is dropped', async () => {
+    const resolvers: ((d: Debrief) => void)[] = [];
+    const voiceCoach = fakeVoice(() => new Promise<Debrief>((resolve) => resolvers.push(resolve)));
+    await mount({ repository: fakeRepo(), voiceCoach, auth: fakeAuth('uid-3') });
+    await flush();
+    await act(async () => app.completeDrill({ ...simulateResult('ball_mastery'), id: 'first' }));
+    await act(async () =>
+      app.completeDrill({ ...simulateResult('agility_shuttle'), id: 'second' }),
+    );
+    await act(async () => resolvers[0]?.(textDebrief('old drill')));
+    expect(app.debrief).toBeNull(); // second drill still reviewing: no stale text on its card
+    await act(async () => resolvers[1]?.(textDebrief('new drill')));
+    expect(app.debrief?.text).toBe('new drill');
   });
 
   it('a failed debrief request is ignored without clearing state', async () => {

@@ -63,7 +63,7 @@ describe('GroupSessionScreen', () => {
 });
 
 describe('HighlightShareScreen', () => {
-  it('derives the peak window and ffmpeg command from a ball mastery result', async () => {
+  it('derives the peak window from a ball mastery result', async () => {
     await renderNavigator({ initialRoute: 'HighlightShare', seed: [ball] });
     const m = ball.metrics;
     if (m.drillType !== 'ball_mastery') throw new Error('unexpected');
@@ -72,9 +72,6 @@ describe('HighlightShareScreen', () => {
     expect(screen.getByTestId('highlight-window')).toHaveTextContent(
       new RegExp(`${w.eventCount} touches`),
     );
-    expect(screen.getByTestId('ffmpeg-command')).toHaveTextContent(/libx264/);
-    expect(screen.getByTestId('ffmpeg-command')).toHaveTextContent(/faststart/);
-    expect(screen.getByText('YUV420P')).toBeTruthy();
   });
 
   it('supports shuttle results (cumulative split boundaries)', async () => {
@@ -82,19 +79,13 @@ describe('HighlightShareScreen', () => {
     await waitFor(() => expect(screen.getByTestId('highlight-window')).toHaveTextContent(/legs/));
   });
 
-  it('builds share payloads without native calls', async () => {
+  it('offers one working share action for an adult with a result', async () => {
     await renderNavigator({
       initialRoute: 'HighlightShare',
       seed: [ball],
       initial: { ageBracket: 'adult_18_plus' },
     });
-    await fireEvent.press(screen.getByTestId('share-instagram_stories'));
-    expect(screen.getByTestId('share-summary')).toHaveTextContent(/Instagram Stories/i);
-    expect(screen.getByTestId('share-summary')).toHaveTextContent(/Native handoff ships Day 6/);
-    await fireEvent.press(screen.getByTestId('share-instagram_reels'));
-    expect(screen.getByTestId('share-summary')).toHaveTextContent(/Instagram Reels/i);
-    await fireEvent.press(screen.getByTestId('share-tiktok'));
-    expect(screen.getByTestId('share-summary')).toHaveTextContent(/TikTok/i);
+    expect(screen.getByTestId('share-card').props.accessibilityState.disabled).toBe(false);
   });
 
   it('degrades gracefully with no result', async () => {
@@ -103,6 +94,6 @@ describe('HighlightShareScreen', () => {
       initial: { consents: [CAMERA_CONSENT] },
     });
     expect(screen.getByTestId('highlight-empty')).toBeTruthy();
-    expect(screen.getByTestId('share-tiktok').props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId('share-card').props.accessibilityState.disabled).toBe(true);
   });
 });

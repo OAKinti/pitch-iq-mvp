@@ -178,7 +178,11 @@ export function createFakeRealtimeServer() {
       client: {
         from,
         // squad_member_names (migration 007) is the member list read; it behaves like the old select.
-        rpc: (fn: string) => issue(fn === 'squad_member_names' ? 'group_members' : fn),
+        // squad_bot_stats (migration 008) is a best-effort extra read: no bots in these fixtures.
+        rpc: (fn: string) =>
+          fn === 'squad_bot_stats'
+            ? Promise.resolve({ data: [], error: null })
+            : issue(fn === 'squad_member_names' ? 'group_members' : fn),
         channel,
         removeChannel: () => {
           removeCalls += 1;

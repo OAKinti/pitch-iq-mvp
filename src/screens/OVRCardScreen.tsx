@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { HudButton, HudPanel, NavBackButton, ScreenFrame, SectionLabel, StatBar } from '../components';
 import { useNavigation } from '../navigation/NavigationContext';
+import { createDebriefVoice } from '../services/audio/debriefVoice';
 import { useAppState } from '../state/AppStateContext';
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS } from '../types/contracts';
 import { borders, colors, radii, spacing, typography } from '../theme/tokens';
@@ -9,8 +10,15 @@ import { borders, colors, radii, spacing, typography } from '../theme/tokens';
 const PERCENT = 100;
 
 export function OVRCardScreen() {
-  const { ovr, badges, archetypes, debrief } = useAppState();
+  const { ovr, badges, archetypes, debrief, persona } = useAppState();
   const nav = useNavigation();
+  const voice = useMemo(() => createDebriefVoice(), []);
+
+  // Coach voice: speak once when a debrief is on the card; always stop on leave.
+  useEffect(() => {
+    if (debrief) voice.play(debrief, persona);
+  }, [debrief, persona, voice]);
+  useEffect(() => () => voice.stop(), [voice]);
 
   if (!ovr) {
     return (
@@ -93,6 +101,16 @@ export function OVRCardScreen() {
           {debrief ? debrief.text : 'Coach is reviewing your session…'}
         </Text>
         {debrief ? <SectionLabel text={`Source · ${debrief.source}`} /> : null}
+        {debrief ? (
+          <HudButton
+            testID="debrief-replay"
+            label="Replay coach"
+            variant="secondary"
+            onPress={() => {
+              voice.play(debrief, persona);
+            }}
+          />
+        ) : null}
       </HudPanel>
     </ScreenFrame>
   );

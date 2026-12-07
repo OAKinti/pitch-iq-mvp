@@ -47,7 +47,9 @@ import {
   type VoiceCoach,
 } from '../services';
 import { createLocalProfileStore, type LocalProfileStore } from '../services/persist/localProfile';
-import { DEMO_GROUP_ID } from '../services/supabase/repository';
+import { DEMO_GROUP_ID, DEMO_USER_ID, DemoRepository } from '../services/supabase/repository';
+import { createSquadStore, type SquadStore } from '../services/persist/squadStore';
+import { createCoachSpeech } from '../services/audio/speech';
 import { joinNoticeText, type JoinNoticeReason } from '../services/invites/inviteLink';
 
 const DEFAULT_DISPLAY_NAME = 'Player';
@@ -93,6 +95,11 @@ export interface AppState {
   joinNotice: JoinNotice | null;
   /** The squad shown on the Group screen (the demo squad until an invite joins another). */
   groupId: string;
+  /**
+   * Repository that serves the Group screen: the server in Live mode once a squad exists, otherwise the
+   * local seeded demo squad (Demo Mode, offline, or an under-13 without verified parental consent).
+   */
+  groupRepository: PitchIqRepository;
   /** Accepts a validated invite code: joins now, or after onboarding + session. */
   joinFromInvite: (code: string) => void;
   /** Joins the held invite (serial queue, after profile + session). */
@@ -118,6 +125,7 @@ export interface AppStateProviderProps {
   config?: AppConfig;
   auth?: AuthService;
   localProfile?: LocalProfileStore;
+  squadStore?: SquadStore;
   /** Test seeding only. */
   initial?: {
     ageBracket?: AgeBracket;
@@ -136,6 +144,7 @@ export function AppStateProvider({
   config: configOverride,
   auth: authOverride,
   localProfile: localProfileOverride,
+  squadStore: squadStoreOverride,
   initial,
 }: AppStateProviderProps) {
   const config = useMemo(() => configOverride ?? getAppConfig(), [configOverride]);
@@ -152,6 +161,8 @@ export function AppStateProvider({
     () => localProfileOverride ?? createLocalProfileStore(),
     [localProfileOverride],
   );
+
+  const squadStore = useMemo(() => squadStoreOverride ?? createSquadStore(), [squadStoreOverride]);
 
   const [ageBracket, setAgeBracket] = useState<AgeBracket | null>(initial?.ageBracket ?? null);
   const [persona, setPersonaState] = useState<CoachPersona>(initial?.persona ?? 'captain');
@@ -170,6 +181,9 @@ export function AppStateProvider({
   const [joinNotice, setJoinNotice] = useState<JoinNotice | null>(null);
   const [groupId, setGroupId] = useState(DEMO_GROUP_ID);
   const joinSeq = useRef(0);
+  const joinedRef = useRef(false);
+  const squadStarted = useRef(false);
+  const [squadTick, setSquadTick] = useState(0);
   const debriefToken = useRef(0);
   const retrySession = useRef<() => void>(() => undefined);
 
@@ -186,8 +200,22 @@ export function AppStateProvider({
     });
   }, [voiceCoachOverride, persona, config, ageBracket]);
 
+  // Local seeded squad for Demo Mode / offline / under-13 (no server squad exists for them).
+  const localDemo = useMemo(() => (config.demoMode ? null : new DemoRepository()), [config.demoMode]);
+  const groupRepository = localDemo && groupId === DEMO_GROUP_ID ? localDemo : repository;
+  const localDemoRef = useRef(localDemo);
+  localDemoRef.current = localDemo;
+  const cueVoiceRef = useRef(voiceCoach);
+  cueVoiceRef.current = voiceCoach;
   const cuePlayer = useMemo(
-    () => cuePlayerOverride ?? createCuePlayer({ sources: CUE_AUDIO_SOURCES }),
+    () =>
+      cuePlayerOverride ??
+      createCuePlayer({
+        sources: CUE_AUDIO_SOURCES,
+        // Tier 1 fallback: with no cached clip for a cue, the device voice speaks its text (ECON-1: free).
+        speech: createCoachSpeech(),
+        cueText: (id) => cueVoiceRef.current.cue(id).text,
+      }),
     [cuePlayerOverride],
   );
   const [backgroundTick, setBackgroundTick] = useState(0);
@@ -287,6 +315,7 @@ export function AppStateProvider({
 
   retrySession.current = () => {
     if (!uidRef.current) void acquireSession();
+    else if (!squadStarted.current) setSquadTick((n) => n + 1); // squad bootstrap failed earlier
   };
 
   // Read the persisted local profile once at startup (test `initial` seeds win).
@@ -392,7 +421,10 @@ export function AppStateProvider({
       try {
         const res = await repository.joinGroupByInvite(code);
         const reason: JoinNoticeReason = res.ok ? 'joined' : res.reason;
-        if (res.ok && mounted.current) setGroupId(res.groupId);
+        if (res.ok && mounted.current) {
+          joinedRef.current = true;
+          setGroupId(res.groupId);
+        }
         notice = { seq, ok: res.ok, reason, text: joinNoticeText(reason) };
       } catch {
         notice = { seq, ok: false, reason: 'offline', text: joinNoticeText('offline') };
@@ -400,6 +432,34 @@ export function AppStateProvider({
       if (mounted.current) setJoinNotice(notice);
     });
   }, [enqueue, repository]);
+
+  // ---- Live-mode squad (DD-S3): after the anonymous session and the profile row exist, make sure the
+  // player owns a real squad (seeded with rival bots) and remember its id. Under-13 without verified
+  // parental consent never gets one: they keep the local seeded demo leaderboard.
+  useEffect(() => {
+    if (config.demoMode || !userId || !ageBracket || !hydrated) return;
+    if (requiresParentalConsent(ageBracket)) return;
+    if (squadStarted.current) return;
+    squadStarted.current = true;
+    const uid = userId;
+    void squadStore.load().then((stored) => {
+      if (!mounted.current) return;
+      if (stored && stored.userId === uid) {
+        if (!joinedRef.current) setGroupId(stored.id);
+        return;
+      }
+      // Rides the serial queue so the profile row (owner FK) is written first.
+      enqueue('squad-bootstrap', async () => {
+        const res = await repository.createDemoSquad();
+        if (!res.ok) {
+          squadStarted.current = false; // retry on the next foreground / session change
+          throw new Error('squad bootstrap failed');
+        }
+        void squadStore.save({ id: res.groupId, userId: uid });
+        if (mounted.current && !joinedRef.current) setGroupId(res.groupId);
+      });
+    });
+  }, [config.demoMode, userId, ageBracket, hydrated, squadStore, repository, enqueue, squadTick]);
 
   const setPersona = useCallback((p: CoachPersona) => setPersonaState(p), []);
   const setPosition = useCallback((p: PlayerPosition) => setPositionState(p), []);
@@ -438,6 +498,10 @@ export function AppStateProvider({
       setBadges(nextBadges);
       setArchetypes(nextArchetypes);
       setDebrief(null);
+      if (localDemoRef.current) {
+        // Keep the local seeded leaderboard ("You") in step for players without a server squad.
+        void localDemoRef.current.saveDrillResult(DEMO_USER_ID, result, nextOvr);
+      }
       enqueue(`drill:${result.id}`, (uid) => repository.saveDrillResult(uid, result, nextOvr));
       const token = ++debriefToken.current;
       const topArchetype = nextArchetypes[0];
@@ -484,6 +548,7 @@ export function AppStateProvider({
       pendingInvite,
       joinNotice,
       groupId,
+      groupRepository,
       joinFromInvite,
       acceptPendingInvite,
       declinePendingInvite,
@@ -517,6 +582,7 @@ export function AppStateProvider({
       pendingInvite,
       joinNotice,
       groupId,
+      groupRepository,
       joinFromInvite,
       acceptPendingInvite,
       declinePendingInvite,

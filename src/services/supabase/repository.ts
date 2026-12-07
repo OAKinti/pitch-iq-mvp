@@ -29,6 +29,10 @@ export type JoinFailureReason =
   | 'offline';
 export type JoinResult = { ok: true; groupId: string } | { ok: false; reason: JoinFailureReason };
 
+/** Rival bots in a squad leaderboard carry this userId prefix (server rows live in squad_bots, not profiles). */
+export const BOT_ID_PREFIX = 'bot:';
+export const isBotUserId = (userId: string): boolean => userId.startsWith(BOT_ID_PREFIX);
+
 /** Postgres exception text arrives in `message`; map by substring. Anything unknown is treated as offline. */
 function mapJoinError(message: string): JoinFailureReason {
   for (const reason of [
@@ -58,6 +62,8 @@ export interface PitchIqRepository {
   subscribeToGroup(groupId: string, onChange: (members: GroupMemberStat[]) => void): () => void;
   createGroupInvite(groupId: string): Promise<{ code: string; url: string }>;
   joinGroupByInvite(code: string): Promise<JoinResult>;
+  /** Creates (or re-reads) the caller's own squad, seeded with rival bots. Never throws. */
+  createDemoSquad(name?: string): Promise<JoinResult>;
 }
 
 export const DEMO_GROUP_ID = 'demo-group-sunday-league';
@@ -151,6 +157,10 @@ export class DemoRepository implements PitchIqRepository {
     return { code: DEMO_INVITE_CODE, url: buildInviteUrl(DEMO_INVITE_CODE) };
   }
 
+  async createDemoSquad(): Promise<JoinResult> {
+    return { ok: true, groupId: DEMO_GROUP_ID };
+  }
+
   async joinGroupByInvite(code: string): Promise<JoinResult> {
     return code.trim().toUpperCase() === DEMO_INVITE_CODE
       ? { ok: true, groupId: DEMO_GROUP_ID }
@@ -161,6 +171,12 @@ export class DemoRepository implements PitchIqRepository {
 interface MemberRow {
   user_id: string;
   display_name: string | null;
+}
+interface BotRow {
+  bot_id: string;
+  display_name: string;
+  best_ovr: number | string;
+  active_days: string[] | null;
 }
 interface ResultRow {
   user_id: string;
@@ -252,6 +268,23 @@ export class SupabaseRepository implements PitchIqRepository {
         activeDays: [...days].sort(),
       };
     });
+    // Rival bots (migration 008): fixed fictional rows from a members-only RPC. Best effort: a missing
+    // RPC (older server) must not break the real leaderboard.
+    try {
+      const botsRes = await this.client.rpc('squad_bot_stats', { p_group_id: groupId });
+      if (!botsRes.error) {
+        for (const b of (botsRes.data ?? []) as unknown as BotRow[]) {
+          stats.push({
+            userId: `${BOT_ID_PREFIX}${b.bot_id}`,
+            displayName: b.display_name,
+            bestOvr: Number(b.best_ovr),
+            activeDays: [...(b.active_days ?? [])].sort(),
+          });
+        }
+      }
+    } catch {
+      /* ignore */
+    }
     // Canonical order (CON-7): ascending userId, plain compare, independent of row order.
     return stats.sort((a, b) => (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
   }
@@ -297,6 +330,20 @@ export class SupabaseRepository implements PitchIqRepository {
       throw new Error('createGroupInvite failed: malformed code');
     }
     return { code: data, url: buildInviteUrl(data) };
+  }
+
+  async createDemoSquad(name?: string): Promise<JoinResult> {
+    try {
+      const { data, error } = await this.client.rpc(
+        'create_demo_squad',
+        name ? { p_name: name } : {},
+      );
+      if (error) return { ok: false, reason: mapJoinError(String(error.message ?? '')) };
+      if (typeof data !== 'string' || data.length === 0) return { ok: false, reason: 'offline' };
+      return { ok: true, groupId: data };
+    } catch {
+      return { ok: false, reason: 'offline' };
+    }
   }
 
   async joinGroupByInvite(code: string): Promise<JoinResult> {

@@ -12,3 +12,5 @@ export { planCueClips, renderCueSourcesModule, CUE_IDS, CUE_PERSONAS } from './c
 export type { CueClipPlan } from './cueClips';
 export { createCoachSpeech, PERSONA_VOICE } from './speech';
 export type { CoachSpeech, SpeechDeps } from './speech';
+export { createDebriefVoice } from './debriefVoice';
+export type { DebriefVoice, DebriefVoiceDeps, DebriefAudioPlayer } from './debriefVoice';
