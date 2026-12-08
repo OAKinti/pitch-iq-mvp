@@ -39,16 +39,26 @@ describe('SkeletonOverlay', () => {
 });
 
 describe('SkeletonOverlay.web', () => {
-  it('renders View dots only', async () => {
+  it('draws SVG bones (with glow) and joints, no Skia', async () => {
     const r = await render(<SkeletonOverlayWeb frame={frame} mirrored={false} />);
     await fireEvent(r.getByTestId('skeleton-overlay'), 'layout', layout);
     await fireEvent(r.getByTestId('skeleton-overlay'), 'layout', layout);
     expect(r.queryByLabelText('skia-Canvas')).toBeNull();
-    expect(r.getByTestId('skeleton-overlay').children.length).toBeLessThanOrEqual(22);
-    expect(r.getByTestId('skeleton-overlay').children.length).toBeGreaterThan(0);
+    expect(r.getByTestId('skeleton-overlay-svg')).toBeTruthy();
+    const json = JSON.stringify(r.toJSON());
+    expect((json.match(/"RNSVGLine"/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((json.match(/"RNSVGCircle"/g) ?? []).length).toBeGreaterThan(0);
   });
   it('null frame renders empty root', async () => {
     const r = await render(<SkeletonOverlayWeb frame={null} mirrored />);
     expect(r.getByTestId('skeleton-overlay').children).toHaveLength(0);
+  });
+  it('accepts fit=contain and keeps rendering across frames', async () => {
+    const r = await render(<SkeletonOverlayWeb frame={frame} mirrored={false} fit="contain" />);
+    await fireEvent(r.getByTestId('skeleton-overlay'), 'layout', layout);
+    await r.rerender(
+      <SkeletonOverlayWeb frame={{ ...frame, timestampMs: 33 }} mirrored={false} fit="contain" />,
+    );
+    expect(r.getByTestId('skeleton-overlay-svg')).toBeTruthy();
   });
 });

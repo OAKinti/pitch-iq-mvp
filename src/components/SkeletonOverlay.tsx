@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Canvas, Circle, Group, Line, vec } from '@shopify/react-native-skia';
-import { projectSkeleton } from '../domain/pose/skeleton';
+import { createFrameSmoother, projectSkeleton, type FitMode } from '../domain/pose/skeleton';
 import type { PoseFrame } from '../types/contracts';
 import { borders, colors, sizes } from '../theme/tokens';
 
@@ -9,6 +9,8 @@ export interface SkeletonOverlayProps {
   frame: PoseFrame | null;
   mirrored: boolean;
   minVisibility?: number;
+  /** Must match the video underneath: `cover` (live camera, default) or `contain` (letterboxed film). */
+  fit?: FitMode;
   testID?: string;
 }
 
@@ -16,16 +18,20 @@ export function SkeletonOverlay({
   frame,
   mirrored,
   minVisibility,
+  fit = 'cover',
   testID = 'skeleton-overlay',
 }: SkeletonOverlayProps): React.ReactElement {
+  const smootherRef = useRef(createFrameSmoother());
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
   };
+  // Smooth once per frame (not per resize), then project.
+  const smoothed = useMemo(() => (frame ? smootherRef.current(frame) : null), [frame]);
   const skeleton = useMemo(
-    () => (frame ? projectSkeleton(frame, size, { mirrored, minVisibility }) : null),
-    [frame, size, mirrored, minVisibility],
+    () => (smoothed ? projectSkeleton(smoothed, size, { mirrored, minVisibility, fit }) : null),
+    [smoothed, size, mirrored, minVisibility, fit],
   );
 
   return (
