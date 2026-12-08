@@ -39,18 +39,20 @@ export function DailyGoalRing({ earned, goal, met }: { earned: number; goal: num
     >
       <Svg width={RING} height={RING}>
         <Circle cx={centre} cy={centre} r={RADIUS} stroke={careerTokens.colors.trackIdle} strokeWidth={STROKE} fill="none" />
+        {frac > 0 ? (
         <G rotation={QUARTER_TURN} origin={`${centre}, ${centre}`}>
-          <Circle
-            cx={centre}
-            cy={centre}
-            r={RADIUS}
-            stroke={tone}
-            strokeWidth={STROKE}
-            strokeLinecap="round"
-            strokeDasharray={`${CIRC * frac} ${CIRC}`}
-            fill="none"
-          />
-        </G>
+            <Circle
+              cx={centre}
+              cy={centre}
+              r={RADIUS}
+              stroke={tone}
+              strokeWidth={STROKE}
+              strokeLinecap="round"
+              strokeDasharray={`${CIRC * frac} ${CIRC}`}
+              fill="none"
+            />
+          </G>
+        ) : null}
       </Svg>
       <View style={styles.ringCentre} pointerEvents="none">
         <Text style={[styles.ringValue, met && styles.ringValueMet]}>{Math.min(earned, goal)}</Text>

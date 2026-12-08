@@ -88,7 +88,7 @@ function PathNodeView({
     </Pressable>
   );
   return (
-    <View style={[styles.nodeCol, { transform: [{ translateX: offset }] }]}>
+    <View style={[styles.nodeCol, node.state === 'next' && styles.nodeColNext, { transform: [{ translateX: offset }] }]}>
       {node.state === 'next' ? <StartBubble onPress={() => onOpen(node)} /> : null}
       {node.state === 'next' ? <Pulse>{disc}</Pulse> : disc}
       <Text style={[styles.label, locked && styles.labelLocked]}>{node.label}</Text>
@@ -137,8 +137,9 @@ export function SeasonPath({
 
 const styles = StyleSheet.create({
   panel: { padding: spacing.lg, gap: spacing.md },
-  track: { alignItems: 'center', paddingTop: spacing.xxxl },
+  track: { alignItems: 'center', paddingTop: spacing.sm },
   nodeCol: { alignItems: 'center', gap: spacing.xs, width: careerTokens.sizes.pathLabelW },
+  nodeColNext: { paddingTop: spacing.xxxl },
   node: {
     width: NODE,
     height: NODE,
@@ -185,7 +186,7 @@ const styles = StyleSheet.create({
     marginVertical: spacing.xs,
   },
   connectorLit: { backgroundColor: careerTokens.colors.nodeDone },
-  bubbleWrap: { alignItems: 'center', position: 'absolute', top: -spacing.xxxl },
+  bubbleWrap: { alignItems: 'center', position: 'absolute', top: 0, left: 0, right: 0 },
   bubble: {
     backgroundColor: colors.accent,
     borderRadius: radii.lg,
