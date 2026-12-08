@@ -282,3 +282,36 @@ export const tokens = {
 } as const;
 export type Tokens = typeof tokens;
 export default tokens;
+
+/** Feed slice: post-drill celebration, squad activity feed. Append-only; nothing above uses these. */
+export const feedTokens = {
+  /** Celebration timings (ms). */
+  countMs: 1100,
+  confettiMs: 1900,
+  pulseMs: 180,
+  kudosPopMs: 140,
+  /** Confetti. */
+  confettiCount: 36,
+  confettiPieceW: 8,
+  confettiPieceH: 12,
+  confettiSpread: 150,
+  confettiRise: 90,
+  confettiFall: 260,
+  confettiSpins: 3,
+  /** Celebration pieces. */
+  flameSize: 32,
+  goalRing: 64,
+  goalRingStroke: 7,
+  xpBarHeight: 12,
+  pulseScale: 1.28,
+  kudosScale: 1.4,
+  /** Feed cards. */
+  sparkHeight: 40,
+  sparkGap: 3,
+  sparkMinBar: 4,
+  feedColumnMax: 560,
+  sideColumnWidth: 320,
+  kudosHeight: 40,
+  pbDot: 6,
+  weekBarHeight: 36,
+} as const;

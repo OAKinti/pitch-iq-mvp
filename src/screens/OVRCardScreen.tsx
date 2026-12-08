@@ -13,6 +13,8 @@ import {
 import { GradientFill } from '../components/GradientFill';
 import { Icon } from '../components/Icon';
 import { Avatar, Pill, Reveal, useIsWide } from '../components/HudPrimitives';
+import { PostDrillCelebration } from '../components/feed/PostDrillCelebration';
+import { isFreshResult } from '../components/feed/feedCopy';
 import { useNavigation } from '../navigation/NavigationContext';
 import { createDebriefVoice } from '../services/audio/debriefVoice';
 import { useAppState } from '../state/AppStateContext';
@@ -143,10 +145,18 @@ function OvrDial({ value, band, position }: { value: number; band: string; posit
 }
 
 export function OVRCardScreen() {
-  const { ovr, badges, archetypes, debrief, persona } = useAppState();
+  const { ovr, badges, archetypes, debrief, persona, results, now } = useAppState();
   const nav = useNavigation();
   const wide = useIsWide();
   const voice = useMemo(() => createDebriefVoice(), []);
+
+  // Post-drill celebration: only for a result that just finished, once per mount, until "Continue".
+  const latest = results.length > 0 ? results[results.length - 1] : undefined;
+  const [celebratedId] = useState<string | null>(() =>
+    latest && isFreshResult(latest, now()) ? latest.id : null,
+  );
+  const [celebrationDone, setCelebrationDone] = useState(false);
+  const celebrating = Boolean(latest && celebratedId === latest.id && !celebrationDone);
 
   // Coach voice: speak once when a debrief is on the card; always stop on leave.
   useEffect(() => {
@@ -331,6 +341,14 @@ export function OVRCardScreen() {
       }
     >
       <NavBackButton />
+      {celebrating && latest ? (
+        <PostDrillCelebration
+          latest={latest}
+          results={results}
+          now={now()}
+          onContinue={() => setCelebrationDone(true)}
+        />
+      ) : null}
       <View style={wide ? styles.rowWide : styles.stack}>
         <Reveal index={0} style={wide ? styles.leftCol : undefined}>
           {card}
