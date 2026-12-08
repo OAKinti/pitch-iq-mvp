@@ -72,3 +72,5 @@ demo/clips/*.pose.json
 src/services/cv/filmClips.local.ts
 scripts/.film-probe.ts
 scripts/.debrief-probe.mjs
+# Owner reference photos (binary; never committed or audited)
+hardware/glasses/reference/
