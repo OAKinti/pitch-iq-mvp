@@ -16,12 +16,12 @@ brow rim / arm tops / band tops), **no supports anywhere**. Every bed edge has a
 
 | Printer | File | Material / colour | Nozzle / bed | Print bbox (X x Y x Z) | Est. time* | Est. filament* |
 |---|---|---|---|---|---|---|
-| **#1** | `P1_front.stl` | matte **black PLA** (or translucent smoke/black **PETG**, below) | PLA 215 / 60 °C | 188 x 147 x 48 mm | **~1.5 h** | 42 g |
+| **#1** | `P1_front.stl` | matte **black PLA** (or translucent smoke/black **PETG**, below) | PLA 215 / 60 °C | 189 x 148 x 48 mm | **~1.5 h** | 42 g |
 | **#2** | `P2_back_left.stl` | matte **black or white PLA** | 215 / 60 °C | 94 x 53 x 12 mm | **~18 min** | 7 g |
 | **#3** | `P3_back_right.stl` | matte **white or black PLA** (lime accent: optional colour change, see below) | 215 / 60 °C | 158 x 118 x 17 mm | **~40 min** | 18 g |
 
 \*Volume-based estimate, NOT a slicer result: solid volume / 7 mm³/s + heat-up, first layer and brim
-(P1 34.0 cm³, P2 5.5 cm³, P3 14.1 cm³; grams at
+(P1 34.2 cm³, P2 5.5 cm³, P3 14.1 cm³; grams at
 PLA 1.24 g/cm³, solid — real grams are a little lower with 15 % infill in the 4.5 mm arms). Slice to confirm; all are well
 inside the P1 ≤ 3 h / P2, P3 ≤ 2 h budget.
 
@@ -46,7 +46,7 @@ the lower part of the pod and the rail floor) prints lime. No extra parts.
 |---|---|---|---|
 | watertight, 1 body | True / 1 | True / 1 | True / 1 |
 | overhang > 50° from vertical, off-bed (mm²) | 214.0 (pocket-floor bridges) | 1.9 | 0.0 |
-| sampled wall p5 / median (mm) | 1.8 / 2.57 | 1.8 / 4.5 | 1.79 / 3.6 |
+| sampled wall p5 / median (mm) | 1.8 / 2.65 | 1.8 / 4.5 | 1.79 / 3.6 |
 | fits 250 x 210 incl. 6 mm brim | True | True | True |
 | fits 180 x 180 | False | True | True |
 

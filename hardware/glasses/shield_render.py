@@ -61,11 +61,14 @@ def setup(ax, lo, hi, elev, azim):
     ax.set_axis_off()
 
 
-def head_mesh():
-    """Design headform: ellipsoid whose brow-plane (Z=+18) section is the 156 x 200 ellipse, centre (0,-88)."""
+def head_mesh(C=None):
+    """Headform ellipsoid: brow-plane (Z=+18) section = design ellipse 156 x 200 scaled to circumference C,
+    glabella fixed at Y=+12 (as the fit check in shield.py)."""
+    import shield as S
+    a, b, yc = S.head(C) if C else (78.0, 100.0, -88.0)
     m = trimesh.creation.icosphere(subdivisions=4)
-    m.apply_scale([78, 100, 112])
-    m.apply_translation([0, -88, 18])
+    m.apply_scale([a, b, 112 * a / 78])
+    m.apply_translation([0, yc, 18])
     return m
 
 
@@ -101,7 +104,8 @@ def render_all(exp, res=None):
         fig.savefig(REN / f"PitchShield_{name}.png", bbox_inches="tight")
         plt.close(fig)
     # on head: front, side, top
-    H = light_mesh(head_mesh(), 6000)
+    C_fit = (res or {}).get("fit", {}).get("adjust", {}).get("head_circumference_min_setting_mm", 540.0)
+    H = light_mesh(head_mesh(C_fit), 6000)          # parts are printed/assembled at the tightest buckle position
     E = ears()
     fig = plt.figure(figsize=(16, 6), dpi=100)
     for i, (t, (el, az)) in enumerate((("front", (0, 90)), ("side (right)", (0, 0)), ("top", (89.9, 90)))):
@@ -115,6 +119,8 @@ def render_all(exp, res=None):
         ax.set_title(t)
     fit = (res or {}).get("fit", {})
     if fit:
+        fig.text(0.5, 0.06, f"headform shown: {C_fit:.0f} mm brow circumference (matches the as-printed, tightest buckle "
+                 f"position); larger heads: loosen the buckle", ha="center", fontsize=9)
         fig.text(0.5, 0.02, f"cornea {fit['cornea_to_shield_mm']} mm | glabella {fit['glabella_to_shield_mm']} mm | "
                  f"temples {fit['temple_clear_P1_nominal_mm']} mm | ear-top +{fit['ear_top_clearance_mm']} mm | "
                  f"heads {fit['adjust']['head_circumference_min_setting_mm']:.0f}-"

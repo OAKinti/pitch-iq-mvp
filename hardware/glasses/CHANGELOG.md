@@ -2,6 +2,34 @@
 
 Unvalidated display prototype — NOT eye protection (not tested to ASTM F803 / F3164).
 
+
+## Rev-0.3 — "PitchShield" (2026-12-07, demo-day print, 3 printers)
+
+**Brief:** `.agenticverse/briefs/HW-V2.brief.md` + owner whiteboard / cardboard prototype photos, then the coordinator's
+override (Prusa MK3.5 250 × 210 bed with 6 mm brim, 0.45 mm extrusion multiples, 0.20 mm layers) and the adopted
+points of the adversarial design review (`design_review-20261208T025212Z`). Unvalidated display prototype — not eye protection.
+
+**New generator `shield.py`** (+ `shield_render.py`; existing 13 variants untouched). All parts are vertical-walled
+bands along one closed plan curve G (front R100 arc, inner face Y +22 at X=0; R22 side-shield corners; arms at inner
+X 82→84; R84 back circle so the rear overlap slides concentrically). Ring coordinates (s, n, z) drive SDF macro forms
+(soft.py helpers, marching cubes 0.25 mm); every joint / clearance / text feature is an exact manifold3d boolean.
+All parts print upside-down on the coplanar Z=+26 top edge (0.4 × 45° bed chamfer), no supports; recesses and
+louvres are sheared 45°, SDF flanks 52°, rail roof gabled.
+
+**Review points adopted:** shield inner Y +22; notch apex Z +3, R5, 32 wide; lower edge ≥ −14 by X ±55; arm bottom
+Z +14 over the ears; arms to Y −114; 4.5 mm brow rim with the camera in it; drop-in T-hooks (0.30 mm/side, friction
+nub); concentric rear overlap, 13 × 5 mm positions; keeper offset beside the pod; 3 pod dimples in a triangle; 14 × 7 eye
+windows 0.9 deep; PITCHIQ on the right arm Y −62…−88; exact booleans for joints/text.
+**Not adopted (numeric check):** temple width 158 → 154 mm (the 154 taper cuts 0.8 mm into the design headform at
+Y −95; arms kept at 164–168 inner = 4.9 mm clearance); U-slotted thumb-lift spring tab on P3 (would need an
+unsupported horizontal cantilever in this print orientation) — replaced by a plan-slit spring prong on P2 with a
+ratchet tooth released by fingernail through its window; tongue inside P3 — the tongue instead runs inside a closed
+U-rail whose inner wall is P3, so the tail never touches the head (stack 8.7 mm vs 8.5 target).
+
+**Gates (all pass):** watertight single bodies; 250 × 210 with 6 mm brim; interference 0, min gaps 0.25–0.30 mm;
+wall p5 1.79–1.80; overhang P1 214 mm² (two ≤ 7.8 mm receiver-pocket floor bridges), P2 1.9, P3 0; fit and sizing as
+in VARIANTS.md. Known limit: a 600 mm head overlaps the rigid arms by ~1.1 mm per side (arms flex outward).
+
 ## Rev-0.2 — "Rondo-Soft" (2026-12-07, demo-day print)
 
 **Brief:** the owner picked Rondo but found the range too blocky for football contact (square-section arms, tall faceted

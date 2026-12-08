@@ -8,13 +8,13 @@
    "watertight": true,
    "winding_consistent": true,
    "bodies": 1,
-   "volume_mm3": 33969.0,
+   "volume_mm3": 34228.8,
    "bbox_print_mm": [
-    188.0,
-    146.8,
+    188.8,
+    148.4,
     48.0
    ],
-   "bed_rotation_deg": 3.0,
+   "bed_rotation_deg": 176.0,
    "fits_250x210_with_6mm_brim": true,
    "fits_220x220": true,
    "z_le_200": true,
@@ -22,10 +22,10 @@
    "overhang_area_mm2": 214.0,
    "wall": {
     "n": 3000,
-    "min": 0.02,
+    "min": 0.0,
     "p1": 1.07,
     "p5": 1.8,
-    "median": 2.57,
+    "median": 2.65,
     "frac_below_min_wall": 0.02
    }
   },
@@ -202,5 +202,5 @@
  },
  "pass": true,
  "voxel_mm": 0.25,
- "build_s": 43.6
+ "build_s": 45.8
 }

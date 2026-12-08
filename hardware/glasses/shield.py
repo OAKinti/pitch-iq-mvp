@@ -67,7 +67,7 @@ POCKET_Q = (9.0, 16.0)
 POCKET_HEAD_N = (HOOK_N[0] - CL, HOOK_N[1] + CL)
 POCKET_NECK_N = (TG[0] - CL, TG[1] + CL)
 POCKET_Z0 = HOOK_Z0 - CL
-REC_N = (POCKET_HEAD_N[0] - 1.8, POCKET_HEAD_N[1] + 1.8)
+REC_N = (POCKET_HEAD_N[0] - 1.8, POCKET_HEAD_N[1] + 2.25)   # outer wall 2.25 (keeps 1.65 behind the nub dimple)
 REC_Z0 = 14.0
 REC_Q1 = POCKET_Q[1] + 2.25   # receiver front wall end
 NUB_H = 0.6             # friction nub height (engagement 0.3 into a 0.6-deep dimple with 0.3 clearance)
@@ -887,6 +887,38 @@ def estimate(vol, extra_min):
     return vol / FLOW / 60 + extra_min
 
 
+def export_step(meshes, path, budget={"P1": 30_000, "P2": 6_000, "P3": 12_000}):
+    """Faceted assembly STEP (sewn planar solids from decimated meshes), assembly coordinates."""
+    import tempfile
+    from build123d import Compound, Solid, export_step as _exp
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeSolid, BRepBuilderAPI_Sewing
+    from OCP.StlAPI import StlAPI_Reader
+    from OCP.TopAbs import TopAbs_SHELL
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS, TopoDS_Shape
+    from soft import decimate
+    kids = []
+    for k, m in meshes.items():
+        mm = decimate(m, budget[k])
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / f"{k}.stl"
+            mm.export(p)
+            sh = TopoDS_Shape()
+            StlAPI_Reader().Read(sh, str(p))
+        sew = BRepBuilderAPI_Sewing(1e-4)
+        sew.Add(sh)
+        sew.Perform()
+        sh = sew.SewedShape()
+        ex = TopExp_Explorer(sh, TopAbs_SHELL)
+        shell = (getattr(TopoDS, "Shell_s", None) or TopoDS.Shell)(ex.Current())
+        s = Solid(BRepBuilderAPI_MakeSolid(shell).Solid())
+        s.label = k
+        kids.append(s)
+    asm = Compound(children=kids)
+    asm.label = "PitchIQ_PitchShield_rev0.3"
+    _exp(asm, path, write_pcurves=False)
+
+
 def write_print_order(out, res):
     P, f, j = res["parts"], res["fit"], res["joints"]
     t = {k: estimate(P[k]["volume_mm3"], e) for k, e in (("P1", 10), ("P2", 5), ("P3", 6))}
@@ -1020,6 +1052,10 @@ def main():
     print("fit:", json.dumps(res["fit"], indent=1))
     print("gaps:", res["min_gap_mm"], "interf:", res["interference_mm3"])
     fn = {"P1": "P1_front.stl", "P2": "P2_back_left.stl", "P3": "P3_back_right.stl"}
+    try:
+        export_step(meshes, out / "assembly.step")
+    except Exception as e:  # STEP is a convenience copy; STLs are the print files
+        print("STEP export failed:", e)
     asm = out / "_assembly"
     asm.mkdir(exist_ok=True)
     for k, m in meshes.items():
