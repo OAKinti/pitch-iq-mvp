@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../components/Icon';
+import { HomeGlyph } from '../components/career/motion';
 import { focusRingStyle, useInteractive, useIsWide } from '../components/HudPrimitives';
 import { borders, colors, layout, radii, sizes, spacing, typography } from '../theme/tokens';
 import type { RouteName } from './NavigationContext';
@@ -9,13 +10,14 @@ import type { RouteName } from './NavigationContext';
 export interface TabDef {
   id: string;
   label: string;
-  icon: IconName;
+  icon: IconName | 'home';
   route: RouteName;
   /** Routes that keep this tab highlighted. */
   also: readonly RouteName[];
 }
 
 export const TABS: readonly TabDef[] = [
+  { id: 'home', label: 'Home', icon: 'home', route: 'Home', also: [] },
   { id: 'train', label: 'Train', icon: 'train', route: 'Combine', also: [] },
   { id: 'card', label: 'My card', icon: 'card', route: 'OVRCard', also: ['HighlightShare'] },
   { id: 'squad', label: 'Squad', icon: 'squad', route: 'GroupSession', also: [] },
@@ -35,7 +37,11 @@ function Tab({ tab, active, wide, onPress }: { tab: TabDef; active: boolean; wid
       style={[wide ? styles.tabWide : styles.tabNarrow, active && wide && styles.tabActive, focused && focusRingStyle]}
       {...bind}
     >
-      <Icon name={tab.icon} size={sizes.iconMd} color={color} />
+      {tab.icon === 'home' ? (
+        <HomeGlyph size={sizes.iconMd} color={color} />
+      ) : (
+        <Icon name={tab.icon} size={sizes.iconMd} color={color} />
+      )}
       <Text style={[styles.tabLabel, { color }]}>{tab.label}</Text>
     </Pressable>
   );

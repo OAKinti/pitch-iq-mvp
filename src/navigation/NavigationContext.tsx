@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-export type RouteName = 'Onboarding' | 'Combine' | 'OVRCard' | 'GroupSession' | 'HighlightShare' | 'Frames';
+export type RouteName = 'Home' | 'Onboarding' | 'Combine' | 'OVRCard' | 'GroupSession' | 'HighlightShare' | 'Frames';
 
 export interface Navigation {
   navigate: (route: RouteName) => void;

@@ -14,11 +14,13 @@ import { OVRCardScreen } from '../screens/OVRCardScreen';
 import { GroupSessionScreen } from '../screens/GroupSessionScreen';
 import { HighlightShareScreen } from '../screens/HighlightShareScreen';
 import { FramesScreen } from '../screens/FramesScreen';
+import { HomeScreen } from '../screens/HomeScreen';
 
 export type { RouteName } from './NavigationContext';
 export { useNavigation } from './NavigationContext';
 
 const SCREENS: Record<RouteName, React.ComponentType> = {
+  Home: HomeScreen,
   Onboarding: OnboardingScreen,
   Combine: CombineDrillScreen,
   OVRCard: OVRCardScreen,
