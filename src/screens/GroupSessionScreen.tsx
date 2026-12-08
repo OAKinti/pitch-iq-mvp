@@ -3,11 +3,15 @@ import { Share, StyleSheet, Text, View } from 'react-native';
 import { Avatar, HudButton, HudPanel, NavBackButton, Pill, Reveal, ScreenFrame, SectionLabel, useIsWide } from '../components';
 import { GradientFill } from '../components/GradientFill';
 import { Icon } from '../components/Icon';
+import { ActivityCard } from '../components/feed/ActivityCard';
+import { WeekSummary } from '../components/feed/WeekSummary';
+import { DEMO_FEED, ownFeedEntry, type FeedEntry } from '../components/feed/feedCopy';
+import { xpForResult } from '../domain/progress';
 import { useAppState } from '../state/AppStateContext';
 import { computeCrowns, computeRivalry } from '../domain';
 import { DEMO_USER_ID, isBotUserId } from '../services';
 import type { GroupMemberStat } from '../types/contracts';
-import { borders, colors, gradients, radii, shadows, sizes, spacing, typography } from '../theme/tokens';
+import { borders, colors, feedTokens, gradients, radii, shadows, sizes, spacing, typography } from '../theme/tokens';
 
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 90;
@@ -50,6 +54,8 @@ export function GroupSessionScreen() {
     acceptPendingInvite,
     declinePendingInvite,
     hasConsent,
+    results,
+    ovr,
   } = useAppState();
   const wide = useIsWide();
   const parentLocked = requiresParent && !hasConsent('parental_verified');
@@ -98,6 +104,36 @@ export function GroupSessionScreen() {
   const me = ranked[myIndex];
   const rival = myIndex > 0 ? ranked[myIndex - 1] : ranked[myIndex + 1];
   const rivalry = me && rival ? computeRivalry(me, rival) : null;
+
+  // Feed: the player's own newest session on top (real metrics), then the demo squad.
+  const feed = useMemo<FeedEntry[]>(() => {
+    const latest = results.length > 0 ? results[results.length - 1] : undefined;
+    const entries: FeedEntry[] = [];
+    if (latest) {
+      const earlier = results.slice(0, -1).filter((r) => r.drillType === latest.drillType);
+      const total = xpForResult(latest).total;
+      const pb = earlier.length > 0 && earlier.every((r) => xpForResult(r).total < total);
+      entries.push(ownFeedEntry({ result: latest, ovr: ovr ? ovr.ovr : null, now: clock, pb }));
+    }
+    return [...entries, ...DEMO_FEED];
+  }, [results, ovr, clock]);
+
+  const feedPanel = (
+    <View testID="squad-feed" style={styles.feed}>
+      <View style={styles.feedHead}>
+        <View style={styles.feedTitle}>
+          <SectionLabel text="Squad activity" tone="accent" />
+          <Pill label="Demo squad" tone="telemetry" testID="feed-demo-label" />
+        </View>
+        <Text style={styles.inviteBody}>Sample sessions from invented players. Real squad members appear here once they join.</Text>
+      </View>
+      {feed.map((entry) => (
+        <ActivityCard key={entry.id} entry={entry} />
+      ))}
+    </View>
+  );
+
+  const weekPanel = <WeekSummary results={results} now={clock} />;
 
   const initialsTone = (id: string): 'accent' | 'telemetry' => (id === meId ? 'accent' : 'telemetry');
 
@@ -266,9 +302,11 @@ export function GroupSessionScreen() {
         <View style={styles.rowWide}>
           <View style={styles.mainCol}>
             <Reveal index={0}>{podium}</Reveal>
-            <Reveal index={1}>{board}</Reveal>
+            <Reveal index={1}>{feedPanel}</Reveal>
+            <Reveal index={2}>{board}</Reveal>
           </View>
           <View style={styles.sideCol}>
+            <Reveal index={0}>{weekPanel}</Reveal>
             <Reveal index={0}>{invite}</Reveal>
             <Reveal index={1}>{rivalryPanel}</Reveal>
             <Reveal index={2}>{crownsRow}</Reveal>
@@ -276,11 +314,13 @@ export function GroupSessionScreen() {
         </View>
       ) : (
         <>
-          <Reveal index={0}>{invite}</Reveal>
-          <Reveal index={1}>{podium}</Reveal>
-          <Reveal index={2}>{rivalryPanel}</Reveal>
-          <Reveal index={3}>{crownsRow}</Reveal>
-          <Reveal index={4}>{board}</Reveal>
+          <Reveal index={0}>{weekPanel}</Reveal>
+          <Reveal index={1}>{invite}</Reveal>
+          <Reveal index={2}>{podium}</Reveal>
+          <Reveal index={3}>{feedPanel}</Reveal>
+          <Reveal index={4}>{rivalryPanel}</Reveal>
+          <Reveal index={5}>{crownsRow}</Reveal>
+          <Reveal index={6}>{board}</Reveal>
         </>
       )}
     </ScreenFrame>
@@ -291,6 +331,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   rowWide: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xl },
   mainCol: { flex: 3, gap: spacing.lg },
+  feed: { gap: spacing.md, width: '100%', maxWidth: feedTokens.feedColumnMax, alignSelf: 'center' },
+  feedHead: { gap: spacing.xs },
+  feedTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   sideCol: { flex: 2, gap: spacing.lg },
   inviteHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   inviteIcon: {
