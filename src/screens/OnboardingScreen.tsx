@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { HudButton, HudPanel, OptionChip, ScreenFrame, SectionLabel } from '../components';
 import { Columns, Reveal, focusRingStyle, useInteractive, useIsWide } from '../components/HudPrimitives';
 import { Icon, type IconName } from '../components/Icon';
+import { CoachSpeech, StepProgress } from '../components/drillfx/CoachSpeech';
 import { useNavigation } from '../navigation/NavigationContext';
 import { useAppState } from '../state/AppStateContext';
 import { classifyAge } from '../domain';
@@ -33,6 +34,13 @@ const PERSONA_SAMPLES: Record<CoachPersona, string> = {
   drill_sergeant: '“Again. Cleaner touches. Don’t rush it.”',
   hype: '“That’s clean! Keep that rhythm going.”',
 };
+
+const COACH_LINES: Record<Step, string> = {
+  age: "Hey! I'm your coach. Let's find your level.",
+  consent: 'One quick check first. Your camera follows joint dots only, and you can switch it off any time.',
+  profile: 'Nearly there. Pick the voice you want in your ear and the spot you play.',
+};
+const STEP_TOTAL = 3;
 
 const digitsOnly = (v: string, max: number): string => v.replace(/\D/g, '').slice(0, max);
 
@@ -124,6 +132,9 @@ export function OnboardingScreen() {
       kicker={`Setup · step ${stepNumber} of 3`}
       {...(step === 'age' ? {} : { title: step === 'consent' ? 'Motion tracking release' : 'Pick your coach' })}
     >
+      <StepProgress step={Number(stepNumber)} total={STEP_TOTAL} />
+      <CoachSpeech line={COACH_LINES[step]} stepKey={step} />
+
       {step === 'age' && app.hydrated && (
         <Columns style={wide ? styles.heroColumns : styles.heroColumnsNarrow}>
           <View style={wide ? styles.heroCopy : styles.heroCopyNarrow}>
