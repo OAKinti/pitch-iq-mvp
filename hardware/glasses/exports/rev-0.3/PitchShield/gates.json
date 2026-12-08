@@ -35,7 +35,7 @@
    "winding_consistent": true,
    "bodies": 1,
    "bodies_watertight": 1,
-   "volume_mm3": 4571.1,
+   "volume_mm3": 4444.9,
    "bbox_print_mm": [
     84.7,
     44.0,
@@ -49,10 +49,10 @@
    "overhang_area_mm2": 1.9,
    "wall": {
     "n": 3000,
-    "min": 0.24,
-    "p1": 1.27,
+    "min": 0.11,
+    "p1": 1.22,
     "p5": 1.6,
-    "median": 3.65,
+    "median": 3.18,
     "frac_below_min_wall": 0.02
    }
   },
@@ -61,7 +61,7 @@
    "winding_consistent": true,
    "bodies": 1,
    "bodies_watertight": 1,
-   "volume_mm3": 14080.4,
+   "volume_mm3": 14107.6,
    "bbox_print_mm": [
     160.6,
     119.5,
@@ -75,11 +75,11 @@
    "overhang_area_mm2": 0.0,
    "wall": {
     "n": 3000,
-    "min": 0.61,
-    "p1": 1.37,
+    "min": 0.57,
+    "p1": 1.49,
     "p5": 1.7,
-    "median": 3.6,
-    "frac_below_min_wall": 0.02
+    "median": 3.59,
+    "frac_below_min_wall": 0.01
    }
   }
  },
@@ -100,11 +100,11 @@
   },
   "P2": {
    "print": "P2_back_left.stl",
-   "sha256": "e31b92116dfcbf1f446cafd57ca3b77a836f601bd3a197fa7e5d14836bf6cc2e"
+   "sha256": "f1c1f01d9c745f98efcd261e10bd4ee391d6d487b90ab7c1c8feaa277588a27c"
   },
   "P3": {
    "print": "P3_back_right.stl",
-   "sha256": "30831fb22ccff89e81b1678e49d3ecb6731e74a45da9c91532a2ca593b47bf29"
+   "sha256": "e4d7ff3b3910c3a5516534876e3fc3c83663ff4da0f26b7a1cee04d03adbedd5"
   }
  },
  "joints": {
@@ -118,7 +118,7 @@
   "nub_gap_to_dimple_floor_mm": 0.15,
   "lamella_mm": {
    "thickness_neck": 1.6,
-   "slit": 0.6,
+   "slit": 1.2,
    "nub_arm": 17.5,
    "strain_pct": 0.35
   },
@@ -134,9 +134,18 @@
   ],
   "prong_bed_contact_mm": 1.4,
   "release_window_mm": {
-   "width": 3.1,
-   "outer_chamfer": 0.6
+   "width": 2.6,
+   "outer_chamfer": 0.25
   },
+  "rib_between_windows_mm": {
+   "inner": 2.4,
+   "outer_crest": 1.9
+  },
+  "lamella_slit_margin_mm": 0.75,
+  "tooth_window_play_mm": [
+   0.4,
+   0.3
+  ],
   "prong_strain_pct": 0.35,
   "positions": 13,
   "pitch_mm": 5.0,
@@ -255,6 +264,9 @@
   "prong_bed_contact_ge_1p4": true,
   "nub_interference_0p45_0p5": true,
   "release_window_ge_2p5": true,
+  "window_ribs_ge_1p4": true,
+  "lamella_slit_ge_1p2_margin_ge_0p6": true,
+  "tooth_clears_window": true,
   "band_clears_562_head_at_nominal": true,
   "wall_p5_ge_1p6": true,
   "overhang_P2_P3_le_5mm2": true,
@@ -269,5 +281,5 @@
  },
  "pass": true,
  "voxel_mm": 0.25,
- "build_s": 45.3
+ "build_s": 33.7
 }

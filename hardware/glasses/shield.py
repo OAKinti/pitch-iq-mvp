@@ -77,7 +77,7 @@ REC_Z0 = 14.0
 REC_Q1 = POCKET_Q[1] + 2.25   # receiver front wall end
 NUB_H = 0.6             # Rev-0.3a P1 dimple was cut for this nub (base n 8.05, 0.8 deep, inset 1.05)
 NUB2_TOP = 8.70         # Rev-0.3b hook nub top (n): 0.45 interference vs the pocket wall face (8.25), 0.15 below dimple floor
-HSLIT_N = (4.4, 5.0)    # hook lamella slit (plan, open at the hook tip, root at q = -5): lamella 1.6, slit 0.6 > 0.45 nub travel
+HSLIT_N = (3.8, 5.0)    # hook lamella slit (plan, open at the hook tip, root at q = -5): lamella 1.6, slit 1.2 (0.75 margin over 0.45 travel); stem 1.7
 K_NOM = 7               # buckle position the parts are printed/assembled at (0 loosest .. 12 tightest), ~570 mm head
 Y_BACK_NOM = None       # set below from the 570 mm head
 # rear rail (on P3) + ratchet (on P2)
@@ -89,8 +89,8 @@ TIP_GAP = 0.3
 SLIT_N = (TG_R[0] + 1.6, TG_R[1] - 1.6)
 SLIT_L = 22.0
 TOOTH = dict(w0=4.5, w1=6.5, w2=7.0, h=1.0, z=(17.0, 23.0))   # rel. to tongue tip
-WIN = dict(w0=4.2, w1=7.3, z=(16.5, 23.5), v=1.8)
-WIN_CH = 0.6            # 45 deg chamfer on the release-window outer edge (fingernail lead-in)
+WIN = dict(w0=4.7, w1=7.3, z=(16.5, 23.5), v=1.8)   # 2.6 wide: ribs 2.4 inner / 1.9 outer (chamfer 0.25)
+WIN_CH = 0.25           # 45 deg chamfer on the release-window outer edge (fingernail lead-in)
 RAIL_W = TIP_GAP + PITCH * (N_POS - 1) + WIN["w1"] + 3.0       # cavity length (entrance beyond last window)
 # features
 CAM_Z, CAM_R, CAM_D = 18.0, 4.0, 1.2
@@ -500,6 +500,12 @@ def export_clean(m, path):
     r = trimesh.load(path)
     parts = r.split(only_watertight=False)
     keep = [c for c in parts if c.is_watertight and abs(c.volume) > 1.0]
+    if not keep:
+        print(f"   export_clean {path}: " + "; ".join(f"faces={len(c.faces)} wt={c.is_watertight} vol={c.volume:.1f}"
+                                                   for c in parts[:6]))
+        tr = trimesh.load(path); tr.merge_vertices(digits_vertex=4)
+        print(f"   after merge(4): wt={tr.is_watertight} bodies={len(tr.split(only_watertight=False))}")
+        raise SystemExit(2)
     if len(keep) != len(parts):
         (trimesh.util.concatenate(keep) if len(keep) > 1 else keep[0]).export(path)
     return len(parts) - len(keep)
@@ -512,6 +518,12 @@ def clean(t):
     if len(parts) <= 1:
         return t
     keep = [c for c in parts if c.is_watertight and abs(c.volume) > 1.0]
+    if not keep:
+        print(f"   export_clean {path}: " + "; ".join(f"faces={len(c.faces)} wt={c.is_watertight} vol={c.volume:.1f}"
+                                                   for c in parts[:6]))
+        tr = trimesh.load(path); tr.merge_vertices(digits_vertex=4)
+        print(f"   after merge(4): wt={tr.is_watertight} bodies={len(tr.split(only_watertight=False))}")
+        raise SystemExit(2)
     return trimesh.util.concatenate(keep) if len(keep) > 1 else keep[0]
 
 
@@ -711,6 +723,8 @@ def build(D: Design, log=print):
     out = {}
     for k, v in M.items():
         assert v.status() == m3.Error.NoError, (k, v.status())
+        if not (k == "P1" and FREEZE_P1):
+            v = M[k] = v.simplify(0.002)    # collapse sub-micron boolean slivers so the float32 STL stays one closed body
         out[k] = p1 if (k == "P1" and FREEZE_P1) else tm(v)
         log(f"   {k}: watertight={out[k].is_watertight} bodies={len(out[k].split(only_watertight=False))} vol={out[k].volume:.0f}")
     return out, M, feats
@@ -981,6 +995,10 @@ def gate(D, files, feats, angles):
         prong_mm=[round(SLIT_N[0] - TG_R[0], 2), round(TG_R[1] - SLIT_N[1], 2)],
         prong_bed_contact_mm=round(SLIT_N[0] - TG_R[0] - CH_P2, 2),
         release_window_mm=dict(width=round(WIN["w1"] - WIN["w0"], 2), outer_chamfer=WIN_CH),
+        rib_between_windows_mm=dict(inner=round(PITCH - (WIN["w1"] - WIN["w0"]), 2),
+                                    outer_crest=round(PITCH - (WIN["w1"] - WIN["w0"]) - 2 * WIN_CH, 2)),
+        lamella_slit_margin_mm=round(HSLIT_N[1] - HSLIT_N[0] - (NUB2_TOP - POCKET_HEAD_N[1]), 2),
+        tooth_window_play_mm=[round(TOOTH["w0"] + 2 * CL - WIN["w0"], 2), round(WIN["w1"] - TOOTH["w2"], 2)],
         prong_strain_pct=round(1.5 * 1.6 * (TOOTH["h"] - CL) / SLIT_L ** 2 * 100, 2),
         positions=N_POS, pitch_mm=PITCH, rear_stack_mm=RAIL_N[3])
     res["features"] = feats
@@ -1000,6 +1018,10 @@ def gate(D, files, feats, angles):
         prong_bed_contact_ge_1p4=res["joints"]["prong_bed_contact_mm"] >= 1.4,
         nub_interference_0p45_0p5=0.45 <= res["joints"]["nub_interference_on_insertion_mm"] <= 0.5,
         release_window_ge_2p5=res["joints"]["release_window_mm"]["width"] >= 2.5,
+        window_ribs_ge_1p4=res["joints"]["rib_between_windows_mm"]["outer_crest"] >= 1.4,
+        lamella_slit_ge_1p2_margin_ge_0p6=(res["joints"]["lamella_mm"]["slit"] >= 1.2
+                                           and res["joints"]["lamella_slit_margin_mm"] >= 0.6),
+        tooth_clears_window=min(res["joints"]["tooth_window_play_mm"]) >= 0.25,
         band_clears_562_head_at_nominal=res["fit"]["band_clear_562_nominal_mm"] >= 0,
         wall_p5_ge_1p6=all((r["wall"].get("p5") or 0) >= 1.6 for r in P.values()),
         overhang_P2_P3_le_5mm2=P["P2"]["overhang_area_mm2"] <= 5 and P["P3"]["overhang_area_mm2"] <= 5,
@@ -1081,19 +1103,21 @@ replaces **P2** (`{sha['P2']}…`) and **P3** (`{sha['P3']}…`), refitted to th
 | | **#1 P1 front** | **#2 P2 back-left** | **#3 P3 back-right** |
 |---|---|---|---|
 | File | `P1_front.stl` | `P2_back_left.stl` | `P3_back_right.stl` |
-| Profile | **0.20mm STRUCTURAL @MK3.5** | 0.20mm SPEED @MK3.5 | 0.20mm SPEED @MK3.5 |
+| Profile | **0.20mm STRUCTURAL @MK3.5** | **0.20mm STRUCTURAL @MK3.5** | **0.20mm STRUCTURAL @MK3.5** |
 | Material / colour | matte **black PLA**, or translucent smoke/black **PETG** | matte black or white PLA (or lime) | matte white or black PLA |
 | Nozzle / bed | PLA **215 / 60 °C** (PETG **240 / 85 °C**) | 215 / 60 °C | 215 / 60 °C |
 | Layer | 0.20 mm | 0.20 mm | 0.20 mm |
 | Perimeters / infill | 4 / 15 % gyroid | 4 / 15 % gyroid | 4 / 15 % gyroid |
 | Supports | **none** | none | none |
-| Brim | **outer only, 6–8 mm, gap 0–0.1 mm** | outer only, 6 mm, gap 0–0.1 | outer only, 6 mm, gap 0–0.1 |
+| Brim | **outer only, 6–8 mm, gap 0–0.1 mm** | **none** (textured PEI) | **none** (textured PEI) |
 | Print bbox (X x Y x Z) | {pp('P1')} | {pp('P2')} | {pp('P3')} |
 | Est. time\\* | **~{t['P1']/60:.1f} h** | **~{t['P2']:.0f} min** | **~{t['P3']:.0f} min** |
 | Est. filament\\* | {g['P1']:.0f} g | {g['P2']:.0f} g | {g['P3']:.0f} g |
 
-- **Brim: outer only.** In PrusaSlicer set *Brim type = Outer brim only* — an inner brim fills the receiver pockets, the
-  P2 spring slits and the P3 rail. Brim separation gap 0–0.1 mm.
+- **P1 brim: outer only** (unchanged, P1 is already printing): *Brim type = Outer brim only*, gap 0–0.1 mm.
+- **P2 / P3: no brim** (*Brim type = No brim*). They are short bands (<= 17 mm tall) with long flat contact; a brim would
+  run into the open-ended spring slits and the rail mouth. Print on the **textured PEI sheet**; if adhesion looks doubtful
+  (cold room, worn sheet), wipe on a **thin glue-stick layer** for PLA. STRUCTURAL profile for the mechanism accuracy.
 - PLA: fan 100 % from layer 3, bridges 100 %. **PETG (P1 only):** 240 °C / 85 °C, part cooling 30–50 %, bridges 50 %,
   **textured PEI sheet, no glue stick**.
 - **P1 thin-wall check:** before printing P1, open the slicer *Preview* → feature types and scrub through the shield
@@ -1120,7 +1144,7 @@ Fit: cornea → shield **{f['cornea_to_shield_mm'][0]} mm**, glabella → brow r
 headform at the printed position **{f['band_clear_562_nominal_mm']} mm** (no clipping).
 
 ## Assembly (no glue, no tools)
-1. Snap off the brims. Run a fingernail through the P1 receiver pockets, the P2 slits and the P3 rail.
+1. Snap off P1's brim. Run a fingernail through the P1 receiver pockets, the P2/P3 hook slits, the P2 tail slit and the P3 rail.
 2. **Buckle first:** push P2's **slotted tail** (saw-tooth facing OUT) into the open end of P3's **rail** (the windowed
    channel left of the pod) toward the pod until it clicks. Stop at **click 7** (the printed nominal position): count the
    windows from the rail mouth, 0 = first window.
@@ -1131,7 +1155,7 @@ headform at the printed position **{f['band_clear_562_nominal_mm']} mm** (no cli
 
 ## Sizing (13 clicks, 5 mm pitch, 60 mm travel)
 - **Tighten:** push P2's tail further toward the pod; it ratchets one click per 5 mm. **Loosen:** push the saw-tooth in
-  through its window (chamfered, 3.1 mm wide) with a fingernail and slide P2 back. The catch face is vertical, so headband
+  through its window (chamfered, {j['release_window_mm']['width']} mm wide) with a fingernail and slide P2 back. The catch face is vertical, so headband
   tension cannot loosen it while worn.
 - Printed at click {ad['printed_position']} (≈ 570 mm head). Range: heads **{ad['head_circumference_min_setting_mm']:.0f}–{ad['head_circumference_max_setting_mm']:.0f} mm**
   (ring inner perimeter {ad['ring_inner_perimeter_min_mm']:.0f}–{ad['ring_inner_perimeter_max_mm']:.0f} mm). The rail and tongue are concentric arcs
