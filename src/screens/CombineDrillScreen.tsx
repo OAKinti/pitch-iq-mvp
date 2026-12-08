@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import {
   HudButton,
   HudPanel,
@@ -14,7 +14,7 @@ import { useAppState } from '../state/AppStateContext';
 import { useDrillRunner } from '../state/useDrillRunner';
 import { SkeletonOverlay } from '../components/SkeletonOverlay';
 import { FilmStage } from '../components/FilmStage';
-import { MediapipePoseView } from '../services/cv';
+import { MediapipePoseView, preloadLiveVision } from '../services/cv';
 import { getFilmClip } from '../services/cv/filmClips';
 import type { DrillResult, DrillType } from '../types/contracts';
 import { borders, colors, radii, sizes, spacing, typography } from '../theme/tokens';
@@ -33,7 +33,9 @@ const BACKGROUND_NOTICE = 'Drill cancelled because the app left the foreground. 
 const SOURCE_NOTICES: Record<string, string> = {
   consent_missing: 'Motion-tracking consent is required before any drill.',
   native_unavailable:
-    'Live camera needs the Dev Client build (Day 2–3) — enable Simulate Live Drill',
+    Platform.OS === 'web'
+      ? "This browser can't open the camera. Open the link in Safari or Chrome over https, or use Simulate."
+      : 'Live camera needs the Dev Client build (Day 2–3) — enable Simulate Live Drill',
   parent_locked:
     'Live camera stays locked until a parent verifies. Enable Simulate Live Drill to practice.',
   permission_denied:
@@ -41,6 +43,8 @@ const SOURCE_NOTICES: Record<string, string> = {
   camera_error: 'The camera failed. Close other camera apps and start the drill again.',
   stalled: 'Pose tracking paused. Step back into frame and it resumes automatically.',
 };
+const LOADING_NOTICE = 'Loading coach vision…';
+const IS_WEB = Platform.OS === 'web';
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const TIMER_WIDTH = 4;
@@ -63,6 +67,8 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
   const mode: SourceMode = picked === 'film' && !filmClip ? 'live' : picked;
   const simulate = mode === 'simulate';
   const [notice, setNotice] = useState<string | null>(null);
+  const [facing, setFacing] = useState<'front' | 'back'>('front');
+  const [visionLoading, setVisionLoading] = useState(false);
   const hasConsent = app.hasConsent('camera_skeletal_tracking');
   const parentLocked = app.requiresParent && !app.hasConsent('parental_verified');
   const { cuePlayer } = app;
@@ -91,6 +97,10 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
     }
   }, [app.backgroundTick]);
 
+  useEffect(() => {
+    if (IS_WEB) preloadLiveVision(); // warm the model while the user reads the screen
+  }, []);
+
   const selectDrill = (next: DrillType) => {
     if (running) return;
     runner.reset();
@@ -101,6 +111,7 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
   const changeMode = (next: SourceMode) => {
     runner.reset(); // CON-2: one drill, one provider kind
     setNotice(null);
+    setVisionLoading(false);
     // Pressing the selected Simulate chip again switches back to the default source.
     setChoice(next === 'simulate' && mode === 'simulate' ? null : next);
   };
@@ -124,8 +135,11 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
   const rate = snapshot?.liveRate ?? 0;
   const quality = snapshot?.framingQuality ?? 0;
   const phase = snapshot ? snapshot.phase : 'idle';
-  const shownNotice =
-    notice ?? (runner.sourceError ? (SOURCE_NOTICES[runner.sourceError] ?? null) : null);
+  // While the web model loads there are no frames yet; that is not a tracking stall.
+  const loadingVision = visionLoading && running && runner.sourceError === 'stalled';
+  const shownNotice = loadingVision
+    ? LOADING_NOTICE
+    : (notice ?? (runner.sourceError ? (SOURCE_NOTICES[runner.sourceError] ?? null) : null));
   const cueText = latestCue ? app.voiceCoach.cue(latestCue).text : 'Awaiting cue';
 
   return (
@@ -174,6 +188,29 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
         </View>
       </View>
 
+      {IS_WEB && mode === 'live' ? (
+        <View style={styles.wrapRow}>
+          <View style={styles.half}>
+            <OptionChip
+              testID="facing-front"
+              label="Front camera"
+              selected={facing === 'front'}
+              disabled={running}
+              onPress={() => setFacing('front')}
+            />
+          </View>
+          <View style={styles.half}>
+            <OptionChip
+              testID="facing-back"
+              label="Rear camera"
+              selected={facing === 'back'}
+              disabled={running}
+              onPress={() => setFacing('back')}
+            />
+          </View>
+        </View>
+      ) : null}
+
       {mode === 'film' && filmClip ? (
         <FilmStage
           testID="drill-stage"
@@ -189,11 +226,15 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
           <MediapipePoseView
             provider={provider}
             active
-            facing="front"
+            facing={facing}
             style={StyleSheet.absoluteFill}
+            onStatus={(s) => setVisionLoading(s === 'loading')}
           />
         ) : null}
-        <SkeletonOverlay frame={latestFrame} mirrored={sourceKind === 'mediapipe'} />
+        <SkeletonOverlay
+          frame={latestFrame}
+          mirrored={sourceKind === 'mediapipe' && facing === 'front'}
+        />
         {!latestFrame ? <Text style={styles.stageHint}>Skeleton joints appear here</Text> : null}
       </View>
       )}

@@ -65,6 +65,17 @@ const contracts = existsSync(join(root, 'src/types/contracts.ts')) ? read('src/t
 check('face landmarks 1–10 redacted in contract',
   /PRIVACY_REDACTED_LANDMARKS[^=]*=\s*\[1, 2, 3, 4, 5, 6, 7, 8, 9, 10\]/.test(contracts));
 
+/* 2b. Web pose library: one web-only binding file, never in the native bundle */
+const tvRefs = srcFiles.filter((f) => /@mediapipe\/tasks-vision/.test(readFileSync(f, 'utf8'))).map(rel);
+check('tasks-vision referenced only by src/services/cv/webPoseBinding.web.ts',
+  tvRefs.length === 1 && tvRefs[0] === 'src/services/cv/webPoseBinding.web.ts', tvRefs.join(', '));
+const webBinding = join(root, 'src/services/cv/webPoseBinding.web.ts');
+check('web pose binding creates no face/hand/segmentation task and never records or uploads frames',
+  existsSync(webBinding) &&
+    !/FaceLandmarker|FaceDetector|HandLandmarker|ImageSegmenter|MediaRecorder|fetch\(|XMLHttpRequest|sendBeacon|toDataURL|WebSocket/.test(
+      stripComments(readFileSync(webBinding, 'utf8')),
+    ));
+
 /* 3. Strava write-only isolation */
 const importsStrava = (s) => /from\s+['"][^'"]*strava[^'"]*['"]|require\(\s*['"][^'"]*strava/i.test(s);
 const stravaLeaks = srcFiles

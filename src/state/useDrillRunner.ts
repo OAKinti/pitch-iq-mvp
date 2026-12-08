@@ -11,7 +11,7 @@ import {
 import { createDrillEngine } from '../domain';
 import {
   createFpsMeter,
-  isMediapipeAvailable,
+  isLiveCameraAvailable,
   selectPoseSource,
   type FpsMeter,
   type PoseSourceError,
@@ -25,7 +25,7 @@ export interface DrillRunnerOptions {
   consentGranted: boolean;
   liveAllowed: boolean;
   seed?: number;
-  /** Defaults to isMediapipeAvailable(). */
+  /** Defaults to isLiveCameraAvailable() (native module, or camera + WebAssembly in a browser). */
   nativeAvailable?: boolean;
   /** Called synchronously for every new snapshot cue (Tier 1 playback; never batched away). */
   onCue?: (cue: CueId) => void;
@@ -99,7 +99,7 @@ export function useDrillRunner(drillType: DrillType, opts: DrillRunnerOptions): 
       ...(o.film === undefined ? {} : { film: o.film }),
       consentGranted: o.consentGranted,
       liveAllowed: o.liveAllowed,
-      nativeAvailable: o.nativeAvailable ?? isMediapipeAvailable(),
+      nativeAvailable: o.nativeAvailable ?? isLiveCameraAvailable(),
       scenario: drillType,
       ...(o.seed === undefined ? {} : { seed: o.seed }),
     });

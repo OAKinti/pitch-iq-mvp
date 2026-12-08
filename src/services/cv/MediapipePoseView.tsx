@@ -14,6 +14,8 @@ export interface MediapipePoseViewProps {
   active: boolean;
   facing: 'front' | 'back';
   style?: StyleProp<ViewStyle>;
+  /** Web only: model/camera loading progress. Native ignores it. */
+  onStatus?: (status: 'loading' | 'ready') => void;
 }
 
 interface LiveProps extends MediapipePoseViewProps {

@@ -12,7 +12,7 @@ Changing a frozen signature requires: (1) update this file, (2) bump `CONTRACT_V
 | Slice | Owns | Imports allowed |
 |---|---|---|
 | A — Domain | `src/domain/**`, `src/__tests__/domain/**` | `src/types` only |
-| CV (Person A) | `src/services/cv/**`, `src/__tests__/services/cv/**` | as B; the ONLY place that imports `expo-mediapipe-pose`; emits sanitized `PoseFrame` only |
+| CV (Person A) | `src/services/cv/**`, `src/__tests__/services/cv/**` | as B; the ONLY place that imports `expo-mediapipe-pose` (native) and `@mediapipe/tasks-vision` (web, solely `webPoseBinding.web.ts`, lazy, never in the native bundle); emits sanitized `PoseFrame` only |
 | B — Services | `src/services/**` (except `cv/`), `src/__tests__/services/**`, `supabase/functions/**` | `src/types`, `src/domain` (types + pure fns), `src/theme/tokens.ts` (share colors only) |
 | C — UI | `src/components/**`, `src/screens/**`, `src/navigation/**`, `src/state/**`, `src/__tests__/ui/**` | everything above via the `src/domain` and `src/services` barrels |
 
@@ -164,6 +164,8 @@ Gate: the Combine screen must refuse to start tracking until `camera_skeletal_tr
 **Voice** (D2.5a): `buildDebriefRequest`, `DEBRIEF_TIMEOUT_MS`, `DebriefTransport` v2; `buildDebriefPrompt` removed from the barrel. Server: `supabase/functions/_shared/voiceCore.ts` (`parseDebriefRequest`, `buildServerPrompt`, `handleDebrief`, `handleQa`), `voice-debrief` v2 and `voice-qa` HTTP.
 
 **Schema — `supabase/migrations/003_voice_usage_rpc.sql`** (frozen): `reserve_debrief_chars(uuid, int, int default 16000) → date`, `refund_debrief_chars(uuid, date, int)`, `consume_qa_seconds(uuid, int, int default 300) → (granted, remaining)`. SECURITY DEFINER, `search_path = `, execute granted to `service_role` only.
+
+**Web live camera (DD-WEB-LIVE)**: `@mediapipe/tasks-vision@0.10.21` (pinned; wasm from jsdelivr and `pose_landmarker_lite.task` from storage.googleapis.com at runtime, nothing committed). Platform files `webPoseBinding.web.ts`, `MediapipePoseView.web.tsx`, `liveAvailability.web.ts` (native twin: `liveAvailability.ts`); barrel adds `isLiveCameraAvailable`, `preloadLiveVision`. Frames stay in the browser, ~20 fps cap, face joints 1-10 redacted via the same `toPoseFrame` path.
 
 **Native packages (D2.0)**: `expo-dev-client`, `expo-build-properties` (android minSdk 26), `expo-audio`, `@shopify/react-native-skia`, `react-native-svg`, `expo-mediapipe-pose@0.5.2` (D-5); `expo-camera`, `expo-file-system`, `expo-media-library`, `react-native-view-shot`, `react-native-share` (D-7). Global jest mocks for Skia, expo-audio and expo-mediapipe-pose live in `jest.setup.js`; builders never edit it.
 
