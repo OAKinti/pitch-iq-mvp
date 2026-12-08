@@ -61,8 +61,11 @@ const MAX_CONTENT_WIDTH = 1100;
 
 export function FramesScreen() {
   const { width } = useWindowDimensions();
-  const contentWidth = Math.min(width, MAX_CONTENT_WIDTH) - spacing.gutter * 2;
+  // ScreenFrame pads the scroll body by the gutter, then caps the content at layout.contentMax.
+  const contentWidth = Math.min(width - spacing.gutter * 2, MAX_CONTENT_WIDTH);
   const pageWidth = width >= WIDE_BREAKPOINT ? (contentWidth - spacing.xl) / 2 : contentWidth;
+  // Explicit height: on web the image's own pixel height otherwise beats aspectRatio and the card balloons.
+  const heroHeight = ((pageWidth - spacing.lg * 2) * 3) / 4;
   const [index, setIndex] = useState(0);
   const [joined, setJoined] = useState<string | null>(null);
 
@@ -119,6 +122,7 @@ export function FramesScreen() {
           <View>
         <ScrollView
           testID="frames-gallery"
+          style={styles.gallery}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
@@ -127,7 +131,7 @@ export function FramesScreen() {
         >
           {VARIANTS.map((v) => (
             <View key={v.name} testID={`frame-card-${v.name.toLowerCase()}`} style={[styles.card, { width: pageWidth }]}>
-              <Image source={v.image} style={styles.hero} resizeMode="contain" accessibilityLabel={`${v.name} frame`} />
+              <Image source={v.image} style={[styles.hero, { height: heroHeight }]} resizeMode="contain" accessibilityLabel={`${v.name} frame`} />
               <Text style={styles.name}>{v.name}</Text>
               <Text style={styles.character}>{characterLine(v)}</Text>
               {v.pod !== 'none' ? <SectionLabel text="Smart-ready" tone="telemetry" /> : null}
@@ -178,6 +182,7 @@ const styles = StyleSheet.create({
   layout: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', gap: spacing.xl },
   layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
   col: { gap: spacing.lg },
+  gallery: { flexGrow: 0 },
   colWide: { flex: 1 },
   heading: { gap: spacing.sm },
   product: {

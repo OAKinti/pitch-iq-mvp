@@ -375,7 +375,7 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
               label="How to"
               variant="secondary"
               onPress={() => setHowOpen(true)}
-              disabled={running || counting}
+              disabled={running || counting || metricsDone}
             />
           </View>
         </View>
