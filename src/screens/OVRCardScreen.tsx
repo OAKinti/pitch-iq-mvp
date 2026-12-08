@@ -2,7 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, G } from 'react-native-svg';
-import { HudButton, HudPanel, NavBackButton, ScreenFrame, SectionLabel, StatBar } from '../components';
+import {
+  HudButton,
+  HudPanel,
+  NavBackButton,
+  ScreenFrame,
+  SectionLabel,
+  StatBar,
+} from '../components';
 import { GradientFill } from '../components/GradientFill';
 import { Icon } from '../components/Icon';
 import { Avatar, Pill, Reveal, useIsWide } from '../components/HudPrimitives';
@@ -10,7 +17,17 @@ import { useNavigation } from '../navigation/NavigationContext';
 import { createDebriefVoice } from '../services/audio/debriefVoice';
 import { useAppState } from '../state/AppStateContext';
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, type CoachPersona } from '../types/contracts';
-import { borders, colors, gradients, motion, radii, shadows, sizes, spacing, typography } from '../theme/tokens';
+import {
+  borders,
+  colors,
+  gradients,
+  motion,
+  radii,
+  shadows,
+  sizes,
+  spacing,
+  typography,
+} from '../theme/tokens';
 
 const PERCENT = 100;
 const FRAME_MS = 16;
@@ -71,7 +88,14 @@ function OvrDial({ value, band, position }: { value: number; band: string; posit
     <View style={styles.dialWrap}>
       <View style={styles.dialGlow} />
       <Svg width={RING} height={RING} style={styles.dialSvg}>
-        <Circle cx={centre} cy={centre} r={RADIUS} stroke={colors.border} strokeWidth={STROKE} fill="none" />
+        <Circle
+          cx={centre}
+          cy={centre}
+          r={RADIUS}
+          stroke={colors.border}
+          strokeWidth={STROKE}
+          fill="none"
+        />
         <G rotation={QUARTER_TURN} origin={`${centre}, ${centre}`}>
           <Circle
             cx={centre}
@@ -96,7 +120,11 @@ function OvrDial({ value, band, position }: { value: number; band: string; posit
             {value.toFixed(1)}
           </Text>
           {done ? null : (
-            <Text style={[styles.hero, styles.ticker]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text
+              style={[styles.hero, styles.ticker]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
               {shown.toFixed(1)}
             </Text>
           )}
@@ -128,7 +156,12 @@ export function OVRCardScreen() {
 
   if (!ovr) {
     return (
-      <ScreenFrame testID="screen-ovr" kicker="Player card" title="Your card is waiting" maxWidth="narrow">
+      <ScreenFrame
+        testID="screen-ovr"
+        kicker="Player card"
+        title="Your card is waiting"
+        maxWidth="narrow"
+      >
         <NavBackButton />
         <HudPanel accent>
           <View style={styles.emptyIcon}>
@@ -137,14 +170,24 @@ export function OVRCardScreen() {
           <Text testID="ovr-empty" style={styles.body}>
             Finish a drill in the Combine to generate your overall rating.
           </Text>
-          <Text style={styles.muted}>Two minutes of footwork unlocks your rating, badges and playing style.</Text>
-          <HudButton testID="ovr-to-combine" label="Go to combine" icon="train" onPress={() => nav.goBack()} />
+          <Text style={styles.muted}>
+            Two minutes of footwork unlocks your rating, badges and playing style.
+          </Text>
+          <HudButton
+            testID="ovr-to-combine"
+            label="Go to combine"
+            icon="train"
+            onPress={() => (nav.reset ? nav.reset('Combine') : nav.navigate('Combine'))}
+          />
         </HudPanel>
       </ScreenFrame>
     );
   }
 
-  const best = ATTRIBUTE_KEYS.reduce((a, b) => (ovr.attributes[b] > ovr.attributes[a] ? b : a), ATTRIBUTE_KEYS[0]!);
+  const best = ATTRIBUTE_KEYS.reduce(
+    (a, b) => (ovr.attributes[b] > ovr.attributes[a] ? b : a),
+    ATTRIBUTE_KEYS[0]!,
+  );
 
   const card = (
     <HudPanel accent glow style={styles.card}>
@@ -158,12 +201,19 @@ export function OVRCardScreen() {
       <OvrDial value={ovr.ovr} band={ovr.band} position={ovr.position} />
       <View style={styles.bestRow}>
         <Icon name="trophy" size={sizes.iconSm} color={colors.crownGold} />
-        <Text style={styles.bestText}>{`Strongest: ${ATTRIBUTE_NAME[best]} ${Math.round(ovr.attributes[best])}`}</Text>
+        <Text
+          style={styles.bestText}
+        >{`Strongest: ${ATTRIBUTE_NAME[best]} ${Math.round(ovr.attributes[best])}`}</Text>
       </View>
       {badges.length > 0 ? (
         <View style={styles.badgeRow}>
           {badges.map((b) => (
-            <View key={b.id} testID={`badge-${b.id}`} style={styles.badge} accessibilityLabel={`${b.label}: ${b.description}`}>
+            <View
+              key={b.id}
+              testID={`badge-${b.id}`}
+              style={styles.badge}
+              accessibilityLabel={`${b.label}: ${b.description}`}
+            >
               <Text style={styles.badgeLabel}>{b.label.toUpperCase()}</Text>
               <Text style={styles.badgeDesc}>{b.description}</Text>
             </View>
@@ -178,7 +228,12 @@ export function OVRCardScreen() {
       <Reveal index={1}>
         <HudPanel title="Attributes">
           {ATTRIBUTE_KEYS.map((key) => (
-            <StatBar key={key} testID={`attr-${key}`} label={ATTRIBUTE_LABELS[key]} value={ovr.attributes[key]} />
+            <StatBar
+              key={key}
+              testID={`attr-${key}`}
+              label={ATTRIBUTE_LABELS[key]}
+              value={ovr.attributes[key]}
+            />
           ))}
         </HudPanel>
       </Reveal>
@@ -186,13 +241,19 @@ export function OVRCardScreen() {
       <Reveal index={2}>
         <HudPanel title="Playing style match">
           {archetypes.map((m, i) => (
-            <View key={m.archetype.id} testID={`archetype-${i}`} style={[styles.archRow, i === 0 && styles.archRowTop]}>
+            <View
+              key={m.archetype.id}
+              testID={`archetype-${i}`}
+              style={[styles.archRow, i === 0 && styles.archRowTop]}
+            >
               <View style={styles.archText}>
                 {i === 0 ? <Pill label="Best match" tone="accent" icon="check" /> : null}
                 <Text style={i === 0 ? styles.archTop : styles.archName}>{m.archetype.name}</Text>
                 <Text style={styles.archTag}>{m.archetype.tagline}</Text>
               </View>
-              <Text style={i === 0 ? styles.archPctTop : styles.archPct}>{Math.max(0, Math.round(m.similarity * PERCENT))}%</Text>
+              <Text style={i === 0 ? styles.archPctTop : styles.archPct}>
+                {Math.max(0, Math.round(m.similarity * PERCENT))}%
+              </Text>
             </View>
           ))}
         </HudPanel>
@@ -231,7 +292,13 @@ export function OVRCardScreen() {
       </Reveal>
 
       <Reveal index={4}>
-        <HudButton testID="ovr-frames" label="Gear up: PitchIQ Frames" variant="ghost" icon="gear" onPress={() => nav.navigate('Frames')} />
+        <HudButton
+          testID="ovr-frames"
+          label="Gear up: PitchIQ Frames"
+          variant="ghost"
+          icon="gear"
+          onPress={() => nav.navigate('Frames')}
+        />
       </Reveal>
     </>
   );
@@ -244,10 +311,21 @@ export function OVRCardScreen() {
       footer={
         <View style={styles.footerRow}>
           <View style={styles.flex}>
-            <HudButton testID="ovr-group" label="Squad" variant="secondary" icon="squad" onPress={() => nav.navigate('GroupSession')} />
+            <HudButton
+              testID="ovr-group"
+              label="Squad"
+              variant="secondary"
+              icon="squad"
+              onPress={() => nav.navigate('GroupSession')}
+            />
           </View>
           <View style={styles.flex}>
-            <HudButton testID="ovr-share" label="Share" icon="share" onPress={() => nav.navigate('HighlightShare')} />
+            <HudButton
+              testID="ovr-share"
+              label="Share"
+              icon="share"
+              onPress={() => nav.navigate('HighlightShare')}
+            />
           </View>
         </View>
       }
@@ -292,7 +370,13 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.black,
     letterSpacing: typography.letterSpacing.hud,
   },
-  dialWrap: { width: RING, height: RING, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
+  dialWrap: {
+    width: RING,
+    height: RING,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dialGlow: {
     position: 'absolute',
     width: RING - STROKE * 2,
@@ -336,8 +420,17 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.black,
     letterSpacing: typography.letterSpacing.hud,
   },
-  bestRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  bestText: { color: colors.textSecondary, fontFamily: typography.family.mono, fontSize: typography.size.caption },
+  bestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  bestText: {
+    color: colors.textSecondary,
+    fontFamily: typography.family.mono,
+    fontSize: typography.size.caption,
+  },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   badge: {
     flexGrow: 1,
@@ -373,7 +466,11 @@ const styles = StyleSheet.create({
     fontSize: typography.size.heading,
     fontWeight: typography.weight.black,
   },
-  archName: { color: colors.textPrimary, fontSize: typography.size.bodyLg, fontWeight: typography.weight.medium },
+  archName: {
+    color: colors.textPrimary,
+    fontSize: typography.size.bodyLg,
+    fontWeight: typography.weight.medium,
+  },
   archTag: { color: colors.textMuted, fontSize: typography.size.caption },
   archPct: {
     color: colors.telemetry,
@@ -398,7 +495,11 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.black,
   },
   quote: { flexDirection: 'row', gap: spacing.md },
-  quoteRail: { width: sizes.accentRail, borderRadius: radii.pill, backgroundColor: colors.telemetry },
+  quoteRail: {
+    width: sizes.accentRail,
+    borderRadius: radii.pill,
+    backgroundColor: colors.telemetry,
+  },
   quoteText: { flex: 1, color: colors.textPrimary, fontSize: typography.size.lead },
   replay: { alignSelf: 'flex-start' },
 });
