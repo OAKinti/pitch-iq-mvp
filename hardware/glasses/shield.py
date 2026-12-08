@@ -15,6 +15,7 @@ Usage:  run.sh hardware/glasses/shield.py [--voxel 0.25] [--no-render] [--render
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -58,7 +59,11 @@ BROW_LO, BROW_HI, BROW_Z = -0.9, 3.6, 20.0     # 4.5 mm brow rim, Z +20..+26
 EDGE_T = 3.15           # lower-edge bead thickness (allows R1.5 both faces)
 # tongue (P2 everywhere, P3 front) and joints
 CL = 0.30               # sliding clearance per side
-TG = (2.1, 6.6)         # tongue n-range (4.5 thick: 1.8 prong + 0.9 slit + 1.8 prong)
+TG = (2.1, 6.6)         # front tongue / hook-neck n-range (fits the frozen P1 receiver neck slot)
+TG_R = (2.1, 6.75)      # rear tongue in the rail: 1.6 prong + 1.45 slit + 1.6 prong
+FREEZE_P1 = True        # P1 is printing: never rebuild/overwrite it; P2/P3 are fitted to the frozen mesh
+P1_FROZEN_SHA = "dad50bf1832ace4f2a9993d99794a7b6a1167d423e926270af96023b4c7b55e8"
+CH_P2 = 0.2             # P2 bed chamfer (keeps >= 1.4 mm bed contact under each 1.6 mm prong)
 TG_Z0 = 14.0            # tongue / band bottom Z
 HOOK_Z0 = 17.0          # hook (drop-in) bottom Z
 HOOK_Q = (9.3, 15.7)    # hook head along q (distance forward from arm end)
@@ -70,18 +75,23 @@ POCKET_Z0 = HOOK_Z0 - CL
 REC_N = (POCKET_HEAD_N[0] - 1.8, POCKET_HEAD_N[1] + 2.25)   # outer wall 2.25 (keeps 1.65 behind the nub dimple)
 REC_Z0 = 14.0
 REC_Q1 = POCKET_Q[1] + 2.25   # receiver front wall end
-NUB_H = 0.6             # friction nub height (engagement 0.3 into a 0.6-deep dimple with 0.3 clearance)
+NUB_H = 0.6             # Rev-0.3a P1 dimple was cut for this nub (base n 8.05, 0.8 deep, inset 1.05)
+NUB2_TOP = 8.70         # Rev-0.3b hook nub top (n): 0.45 interference vs the pocket wall face (8.25), 0.15 below dimple floor
+HSLIT_N = (4.4, 5.0)    # hook lamella slit (plan, open at the hook tip, root at q = -5): lamella 1.6, slit 0.6 > 0.45 nub travel
+K_NOM = 7               # buckle position the parts are printed/assembled at (0 loosest .. 12 tightest), ~570 mm head
+Y_BACK_NOM = None       # set below from the 570 mm head
 # rear rail (on P3) + ratchet (on P2)
-RAIL_N = (0.0, TG[0] - CL, TG[1] + CL, TG[1] + CL + 1.8)     # inner wall | cavity | outer wall
+RAIL_N = (0.0, TG_R[0] - CL, TG_R[1] + CL, TG_R[1] + CL + 1.8)     # inner wall | cavity | outer wall
 RAIL_Z0 = 9.2
-SIG_E = -24.0           # rail closed end (sigma; sigma = L/2 - s, right side +)
+SIG_E = -23.0           # rail closed end (sigma; sigma = L/2 - s, right side +)
 N_POS, PITCH = 13, 5.0
 TIP_GAP = 0.3
-SLIT_N = (TG[0] + 1.8, TG[0] + 2.7)
+SLIT_N = (TG_R[0] + 1.6, TG_R[1] - 1.6)
 SLIT_L = 22.0
 TOOTH = dict(w0=4.5, w1=6.5, w2=7.0, h=1.0, z=(17.0, 23.0))   # rel. to tongue tip
 WIN = dict(w0=4.2, w1=7.3, z=(16.5, 23.5), v=1.8)
-RAIL_W = TIP_GAP + PITCH * (N_POS - 1) + WIN["w1"] + 6.0       # cavity length (entrance beyond last window)
+WIN_CH = 0.6            # 45 deg chamfer on the release-window outer edge (fingernail lead-in)
+RAIL_W = TIP_GAP + PITCH * (N_POS - 1) + WIN["w1"] + 3.0       # cavity length (entrance beyond last window)
 # features
 CAM_Z, CAM_R, CAM_D = 18.0, 4.0, 1.2
 LOGO = "PITCHIQ"
@@ -99,7 +109,9 @@ def L_of(r):
 
 # ───────────────────────────── ring curve ──────────────────────────────────
 class Ring:
-    def __init__(self, ds=0.1, y_back=Y_BACK, y_center_override=None):
+    def __init__(self, ds=0.1, y_back=Y_BACK, pts=None, s_end=None):
+        if pts is not None:
+            return self._init_pts(pts, ds, s_end)
         yc = Y_F - R_F
         a = math.asin(X_C / (R_F - R_C))
         y1 = yc + math.sqrt((R_F - R_C) ** 2 - X_C ** 2)
@@ -140,6 +152,23 @@ class Ring:
         on_c = right & (np.abs(r_back - R_B) < 0.02) & (pts[:, 1] < y1)
         self.s_tan = float(self.s[np.nonzero(on_c)[0][0]])
 
+    def _init_pts(self, pts, ds, s_end):
+        ring = LineString(np.vstack([pts, pts[:1]]))
+        L = ring.length
+        n = int(round(L / ds))
+        ds = L / n
+        self.s = np.arange(n) * ds
+        self.p = shapely.get_coordinates(shapely.line_interpolate_point(ring, self.s))
+        self.L, self.ds = L, ds
+        k = max(1, int(round(1.0 / ds)))
+        t = np.roll(self.p, -k, 0) - np.roll(self.p, k, 0)
+        self.t = t / np.linalg.norm(t, axis=1)[:, None]
+        self.nrm = np.column_stack([-self.t[:, 1], self.t[:, 0]])
+        assert self.nrm[0, 1] > 0.99
+        self.kd = cKDTree(self.p)
+        self.s_end = s_end
+        self.s_tan = None
+
     def locate(self, x, y):
         q = np.column_stack([np.ravel(x), np.ravel(y)])
         _, i = self.kd.query(q)
@@ -178,6 +207,27 @@ class Ring:
     def s_from_q(self, q, side):            # q = distance forward from the arm end; side +1 right, -1 left
         sa = self.s_end - np.asarray(q, float)
         return sa % self.L if side > 0 else (self.L - sa) % self.L
+
+
+def ring_back(R1, y_back):
+    """P2/P3 ring: identical to R1 (P1) up to the arm ends, then the arm-end tangent line and a back circle
+    centred on X=0 through (0, y_back) - the concentric overlap arc for the buckle."""
+    i = R1.s <= R1.s_end
+    A = R1.p[i]
+    pA, _, nA = R1.at(R1.s_end)
+    yc = (nA @ pA + y_back) / (1 + nA[1])
+    Rn = yc - y_back
+    T = np.array([0.0, yc]) + Rn * nA
+    ln = np.linspace(pA, T, max(2, int(np.linalg.norm(T - pA) / 0.2)))[1:]
+    a0 = math.atan2(T[0], -(T[1] - yc))
+    th = np.linspace(a0, 0, max(3, int(Rn * a0 / 0.1)))[1:]
+    arc = np.column_stack([Rn * np.sin(th), yc - Rn * np.cos(th)])
+    right = np.vstack([A, ln, arc])
+    left = right[1:-1][::-1] * np.array([-1.0, 1.0])
+    R2 = Ring(pts=np.vstack([right, left]), s_end=R1.s_end)
+    R2.back_circle = dict(yc=float(yc), R=float(Rn), tangent=[float(T[0]), float(T[1])],
+                          line_len=float(np.linalg.norm(T - pA)), arc_half=float(Rn * a0))
+    return R2
 
 
 # ───────────────────────────── 2D helpers ──────────────────────────────────
@@ -223,9 +273,12 @@ class Design:
         t0 = time.time()
         self.h = voxel
         R = self.R = Ring()
+        aa, bb, yy = head(570.0)
+        self.y_back_nom = yy - bb - 0.5
+        self.R2 = ring_back(R, self.y_back_nom)
         L = R.L
         self.sm = R.s_end                       # arm-end arc length (each side)
-        self.sig_mouth = L / 2 - R.s_end        # |sigma| of the receiver mouths
+        self.sig_mouth = self.R2.L / 2 - R.s_end   # |sigma| of the receiver mouths (P2/P3 ring)
         # ── P1 elevation outline (s~, z)
         sa = np.linspace(0, R.s_end, 900)
         zb = zb_p1(sa)
@@ -238,7 +291,7 @@ class Design:
         self.gE1 = Grid2D(E1, -R.s_end - 4, R.s_end + 4, -31, 36, h=0.1)
         # ── P2 / P3 elevation outlines (sigma, z)
         sm = self.sig_mouth
-        self.sig_p2 = (-(sm + HOOK_Q[1]), SIG_E - TIP_GAP)
+        self.sig_p2 = (-(sm + HOOK_Q[1]), SIG_E - TIP_GAP - PITCH * (N_POS - 1 - K_NOM))
         self.sig_p3 = (SIG_E - RAIL_W, sm + HOOK_Q[1])
         sg = np.linspace(self.sig_p2[0], self.sig_p2[1], 600)
         zb2 = np.where(-sg >= sm - 1.5, HOOK_Z0, TG_Z0)
@@ -283,9 +336,9 @@ class Design:
         sm = self.sig_mouth
         a = np.abs(sg)
         if part == "P2":
-            lo = np.full_like(sg, TG[0])
-            hi = np.full_like(sg, TG[1])
             q = a - sm                          # left: q = |sigma| - sm  (q>0 inside the receiver)
+            lo = np.full_like(sg, TG[0])
+            hi = np.where(q >= -3.0, TG[1], TG_R[1])
         else:
             q = sg - sm
             wt = smoothstep(sm - 25.0, sm - 10.0, sg)      # band -> tongue
@@ -299,9 +352,12 @@ class Design:
         hi = np.where(head, HOOK_N[1], hi)
         return lo, hi, q
 
+    def ring(self, part):
+        return self.R if part == "P1" else self.R2
+
     # ── fields (columns x Z) ──
     def field(self, part, s, n, Z):
-        R = self.R
+        R = self.ring(part)
         s, n = s[:, None], n[:, None]
         z = Z[None, :]
         if part == "P1":
@@ -335,8 +391,9 @@ class Design:
         gE = self.gE2 if part == "P2" else self.gE3
         dE = gE(np.broadcast_to(sg, (len(sg), len(Z))), np.broadcast_to(z, (len(sg), len(Z))))
         fat = 0.1 if part == "P2" else 0.0                 # P2 outline is trimmed by its exact prism later
+        ch = CH_P2 if part == "P2" else CH
         F = np.maximum(rq(dE, n - hi - fat, R_EDGE), rq(dE, lo - fat - n, R_EDGE))
-        F = self._top(F, z, n, lo - fat, hi + fat)
+        F = self._top(F, z, n, lo - fat, hi + fat, ch)
         if part == "P3":
             # haptic pod: 45 deg frustum, soft blend, 3 dimples in a triangle
             nb = T_BAND
@@ -348,7 +405,7 @@ class Design:
                 r = np.hypot(sg - u, z - v)
                 F = np.maximum(F, -np.maximum(r - 1.1 - KS * (n - ntop), ntop - 0.8 - n))
             # rail cavity: fully exact (manifold) incl. its 52 deg gabled roof - see build()
-            F = self._top(F, z, n, lo, hi)
+            F = self._top(F, z, n, lo, hi, ch)
         return F
 
     def _pocket_sdf(self, q, n, z, shrink=0.0):
@@ -360,16 +417,16 @@ class Design:
         return np.maximum(np.minimum(head, neck), POCKET_Z0 + c - z)
 
     @staticmethod
-    def _top(F, z, n, lo, hi):
+    def _top(F, z, n, lo, hi, ch=CH):
         F = np.maximum(F, z - Z_TOP)
-        F = np.maximum(F, (z - Z_TOP + CH + n - hi) / S2)
-        return np.maximum(F, (z - Z_TOP + CH + lo - n) / S2)
+        F = np.maximum(F, (z - Z_TOP + ch + n - hi) / S2)
+        return np.maximum(F, (z - Z_TOP + ch + lo - n) / S2)
 
     # ── meshing ──
     def bounds(self, part):
         if part == "P1":
             return (-97.0, 97.0), (Y_END - 10.0, Y_F + 8.0), (-24.0, Z_TOP + 0.6)
-        R = self.R
+        R = self.R2
         sg0, sg1 = self.sig_p2 if part == "P2" else self.sig_p3
         ss = R.s_from_sigma(np.linspace(sg0, sg1, 400))
         pts = np.concatenate([R.xy(ss, np.full_like(ss, -4.0)), R.xy(ss, np.full_like(ss, 14.0))])
@@ -380,8 +437,8 @@ class Design:
         if part == "P1":
             sa = np.abs(self.R.s_tilde(s))
             return (n > -3.5) & (n < 12.5) & (sa < self.sm + 3)
-        sg = self.R.sigma(s)
-        sg = np.where(sg < -self.R.L / 2 + 1, sg + self.R.L, sg)
+        sg = self.R2.sigma(s)
+        sg = np.where(sg < -self.R2.L / 2 + 1, sg + self.R2.L, sg)
         a, b = self.sig_p2 if part == "P2" else self.sig_p3
         return (n > -3) & (n < 12) & (sg > a - 3) & (sg < b + 3)
 
@@ -397,7 +454,7 @@ class Design:
         for j0 in range(0, len(Y) - 1, slab):
             j1 = min(j0 + slab, len(Y) - 1)
             XX, YY = np.meshgrid(X, Y[j0:j1 + 1], indexing="ij")
-            s, n = self.R.locate(XX, YY)
+            s, n = self.ring(part).locate(XX, YY)
             act = self.active(part, s, n)
             vol = np.full(XX.shape + (len(Z),), 25.0, np.float32)
             ii, jj = np.nonzero(act)
@@ -433,7 +490,29 @@ def tm(M):
                         process=False)
     if not t.is_watertight:                      # manifold output is closed; only merge exact duplicates
         t.merge_vertices(digits_vertex=6)
-    return t
+    return clean(t)
+
+
+def export_clean(m, path):
+    """Export STL, reload it exactly as a slicer would (vertices merged by position), drop zero-volume slivers
+    (2-face fins left by the booleans), re-export. The gates then re-read the file."""
+    m.export(path)
+    r = trimesh.load(path)
+    parts = r.split(only_watertight=False)
+    keep = [c for c in parts if c.is_watertight and abs(c.volume) > 1.0]
+    if len(keep) != len(parts):
+        (trimesh.util.concatenate(keep) if len(keep) > 1 else keep[0]).export(path)
+    return len(parts) - len(keep)
+
+
+def clean(t):
+    """Drop degenerate / zero-volume components (2-face slivers); keep the solid body."""
+    t.remove_unreferenced_vertices()
+    parts = t.split(only_watertight=False)
+    if len(parts) <= 1:
+        return t
+    keep = [c for c in parts if c.is_watertight and abs(c.volume) > 1.0]
+    return trimesh.util.concatenate(keep) if len(keep) > 1 else keep[0]
 
 
 def prism(poly, z0, z1):
@@ -549,80 +628,72 @@ def _polys(g):
 
 
 # ───────────────────────────── build ────────────────────────────────────────
+def load_frozen_p1():
+    a = OUT / "_assembly" / "P1_front.stl"
+    m = trimesh.load(a)
+    return m
+
+
 def build(D: Design, log=print):
-    R = D.R
+    R1, R = D.R, D.R2                  # R1: P1 ring (frozen); R: P2/P3 ring (identical through the receivers)
     t0 = time.time()
     raw = {}
-    for p in ("P1", "P2", "P3"):
+    parts = ("P2", "P3") if FREEZE_P1 else ("P1", "P2", "P3")
+    for p in parts:
         raw[p] = D.mesh(p)
         log(f"   {p} MC {time.time() - t0:.1f}s  faces={len(raw[p].faces)} watertight={raw[p].is_watertight}")
     M = {k: mf(v) for k, v in raw.items()}
-    for k, v in M.items():
-        assert v.status() == m3.Error.NoError, (k, v.status())
     sm = D.sig_mouth
     ZB, ZT = -40.0, Z_TOP + 5.0
     feats = {}
-
-    # ── P1: exact receiver pockets + friction-nub dimples, eye windows, logo
-    cut = []
-    for side in (1, -1):
-        sq = (lambda u, sd=side: R.s_from_q(u, sd))
-        pk = unary_union([
-            ring_poly(R, sq, POCKET_Q[0], POCKET_Q[1], *POCKET_HEAD_N),
-            ring_poly(R, sq, -4.0, POCKET_Q[0] + 0.5, *POCKET_NECK_N)])
-        cut.append(prism(pk, POCKET_Z0, ZT))
-        qc = 0.5 * (HOOK_Q[0] + HOOK_Q[1])
-        # dimple = nub (on hook outer face) grown by CL
-        nb = HOOK_N[1] + CL
-        cut.append(hull_local(R, sq, frustum_pts(qc - 1.5 - CL, qc + 1.5 + CL, 19.5 - CL, 24.5 + CL,
-                                                    nb - 0.2, NUB_H + 0.2, 1.05)))
-    # eye windows (both arms) + PITCHIQ (right arm), sheared 45 deg, exact
-    eye = vesica(EYE_Y[0] - EYE_Y[1], EYE_H)
-    for side in (1, -1):
-        s_c = arm_s_at_y(R, 0.5 * (EYE_Y[0] + EYE_Y[1]), side)
-        o, u, v, w = arm_frame(R, s_c, side, n_face=T_ARM)
-        cut.append(deboss_on_plane(o + v * 20.0, u, v, w, eye, EYE_D))
-        # debossed pupil ring inside the eye window (0.6 mm, ring 0.9 wide)
-        ring2 = Point(0, 0).buffer(2.2, quad_segs=24).difference(Point(0, 0).buffer(1.3, quad_segs=24))
-        cut.append(deboss_on_plane(o + v * 20.0 - w * EYE_D, u, v, w, ring2, 0.6))
-    s_c = arm_s_at_y(R, 0.5 * (LOGO_Y[0] + LOGO_Y[1]), 1)
-    o, u, v, w = arm_frame(R, s_c, 1, n_face=T_ARM)
+    if FREEZE_P1:
+        p1 = load_frozen_p1()
+        M = {"P1": mf(p1), **M}
+    else:
+        M = {"P1": build_p1_ops(D, M["P1"], feats), **{k: v for k, v in M.items() if k != "P1"}}
+    for k, v in M.items():
+        assert v.status() == m3.Error.NoError, (k, v.status())
     txt = text_geom(LOGO, LOGO_CAP, length=abs(LOGO_Y[1] - LOGO_Y[0]))
     feats["logo_stroke_min_mm"] = stroke_min(txt)
     feats["logo_len_mm"] = round(txt.bounds[2] - txt.bounds[0], 2)
     feats["logo_cap_mm"] = round(txt.bounds[3] - txt.bounds[1], 2)
-    cut.append(deboss_on_plane(o + v * 20.0, u, v, w, txt, DEBOSS))
-    M["P1"] = M["P1"] - m3.Manifold.batch_boolean(cut, m3.OpType.Add)
 
-    # ── P2 / P3 tongue ends (exact outline prisms), hooks, nubs, slit, tooth
+    # ── P2 / P3 tongue ends (exact outline prisms), hooks, nubs, lamella slits, rear slit, tooth
     def hook_outline(side):
         sq = (lambda u, sd=side: R.s_from_q(u, sd))
-        head = shapely.affinity.scale(sbox(HOOK_Q[0], HOOK_N[0], HOOK_Q[1], HOOK_N[1]), 1, 1)
+        head = sbox(HOOK_Q[0], HOOK_N[0], HOOK_Q[1], HOOK_N[1])
         head = head.buffer(-0.6, join_style=1).buffer(0.6, quad_segs=8)   # R0.6 vertical corners
-        neck = sbox(-30.0, TG[0], HOOK_Q[0] + 0.5, TG[1])
+        neck = sbox(-3.0, TG[0], HOOK_Q[0] + 0.5, TG[1])
         return ring_shape(R, sq, unary_union([head, neck]))
 
-    # P2 = exact tongue outline (whole length) ∩ SDF body
     s2 = lambda u: R.s_from_sigma(u)          # noqa: E731
-    p2_band = ring_poly(R, s2, D.sig_p2[0] + HOOK_Q[1] + 2.0, D.sig_p2[1] + 0.5, TG[0], TG[1])
+    p2_band = ring_poly(R, s2, D.sig_p2[0] + HOOK_Q[1] + 3.0, D.sig_p2[1] + 0.5, TG_R[0], TG_R[1])
     p2_plan = unary_union([p2_band, hook_outline(-1)])
     M["P2"] = M["P2"] ^ prism(p2_plan, ZB, ZT)
-    for side, part in ((-1, "P2"), (1, "P3")):
-        sq = (lambda u, sd=side: R.s_from_q(u, sd))
-        qc = 0.5 * (HOOK_Q[0] + HOOK_Q[1])
-        nub = hull_local(R, sq, frustum_pts(qc - 1.5, qc + 1.5, 19.5, 24.5, HOOK_N[1] - 0.2, NUB_H + 0.2, 1.05))
-        M[part] = M[part] + nub
-    # P3 front: trim the tongue/hook to the exact outline where it enters the receiver
     clip3 = hook_outline(1).union(ring_poly(R, lambda u: R.s_from_q(u, 1), -30.0, -3.0, -5.0, 15.0))
     keep3 = ring_poly(R, lambda u: R.s_from_sigma(u), D.sig_p3[0] - 2, sm - 3.0, -5.0, 15.0)
     M["P3"] = M["P3"] ^ prism(unary_union([clip3, keep3]), ZB, ZT)
-    # rear fork slit + tooth (P2), front fork not needed (drop-in hook)
-    tip = D.sig_p2[1]                                     # sigma of the rear tip
+    qc = 0.5 * (HOOK_Q[0] + HOOK_Q[1])
+    for side, part in ((-1, "P2"), (1, "P3")):
+        sq = (lambda u, sd=side: R.s_from_q(u, sd))
+        # lamella slit: frees the outer flange + outer neck as a 21 mm cantilever (root q=-5, open at the tip)
+        hs = unary_union([sbox(-5.0, HSLIT_N[0], HOOK_Q[1] + 2.0, HSLIT_N[1]),
+                          Point(-5.0, 0.5 * sum(HSLIT_N)).buffer(0.5 * (HSLIT_N[1] - HSLIT_N[0]), quad_segs=16)])
+        M[part] = M[part] - prism(ring_shape(R, sq, hs), ZB, ZT)
+        # friction nub: 52 deg flanks, top at NUB2_TOP (0.45 interference while passing the pocket wall)
+        n0 = HOOK_N[1] - 0.2
+        h = NUB2_TOP - n0
+        inset = KS * (h - 0.0)
+        hq, z0, z1 = 0.45, 20.45, 23.55
+        M[part] = M[part] + hull_local(R, sq, frustum_pts(qc - hq - inset, qc + hq + inset, z0 - inset, z1 + inset,
+                                                          n0, h, inset))
+    # rear spring prong slit + ratchet tooth (P2)
+    tip = D.sig_p2[1]
     slit = sbox(tip - SLIT_L, SLIT_N[0], tip + 2.0, SLIT_N[1])
     slit = unary_union([slit, Point(tip - SLIT_L, 0.5 * sum(SLIT_N)).buffer(0.5 * (SLIT_N[1] - SLIT_N[0]), quad_segs=16)])
     M["P2"] = M["P2"] - prism(ring_shape(R, s2, slit), ZB, ZT)
-    M["P2"] = M["P2"] + hull_local(R, s2, tooth_pts(-1.0, tip, TG[1]))
-    # P3 rail: exact cavity walls + 13 windows (V-bottom = 45 deg roof in print)
+    M["P2"] = M["P2"] + hull_local(R, s2, tooth_pts(-1.0, tip, TG_R[1]))
+    # P3 rail: exact cavity + 13 release windows (V-bottom = 45 deg roof in print) with a 45 deg outer chamfer
     cuts3 = rail_cavity(R, s2)
     for k in range(N_POS):
         tip_k = TIP_GAP + PITCH * (N_POS - 1 - k)
@@ -632,13 +703,46 @@ def build(D: Design, log=print):
         hexa = [(a, za), (a, zb), (b, zb), (b, za), (wc, za - WIN["v"])]
         pts = [(SIG_E - w, n, z) for (w, z) in hexa for n in (RAIL_N[2] - 0.3, RAIL_N[3] + 0.6)]
         cuts3.append(hull_local(R, s2, pts))
+        big = list(Polygon(hexa).buffer(WIN_CH + 0.3, join_style=2).exterior.coords)[:-1]
+        pts = [(SIG_E - w, RAIL_N[3] - WIN_CH, z) for (w, z) in hexa] + \
+              [(SIG_E - w, RAIL_N[3] + 0.3, z) for (w, z) in big]
+        cuts3.append(hull_local(R, s2, pts))
     M["P3"] = M["P3"] - m3.Manifold.batch_boolean(cuts3, m3.OpType.Add)
     out = {}
     for k, v in M.items():
         assert v.status() == m3.Error.NoError, (k, v.status())
-        out[k] = tm(v)
-        log(f"   {k} exact ops done: watertight={out[k].is_watertight} bodies={out[k].body_count} vol={out[k].volume:.0f}")
+        out[k] = p1 if (k == "P1" and FREEZE_P1) else tm(v)
+        log(f"   {k}: watertight={out[k].is_watertight} bodies={len(out[k].split(only_watertight=False))} vol={out[k].volume:.0f}")
     return out, M, feats
+
+
+def build_p1_ops(D, P1, feats):
+    """Rev-0.3a P1 exact ops (pockets, dimples, eye windows, logo). Not run while FREEZE_P1."""
+    R = D.R
+    ZT = Z_TOP + 5.0
+    cut = []
+    for side in (1, -1):
+        sq = (lambda u, sd=side: R.s_from_q(u, sd))
+        pk = unary_union([
+            ring_poly(R, sq, POCKET_Q[0], POCKET_Q[1], *POCKET_HEAD_N),
+            ring_poly(R, sq, -4.0, POCKET_Q[0] + 0.5, *POCKET_NECK_N)])
+        cut.append(prism(pk, POCKET_Z0, ZT))
+        qc = 0.5 * (HOOK_Q[0] + HOOK_Q[1])
+        nb = HOOK_N[1] + CL
+        cut.append(hull_local(R, sq, frustum_pts(qc - 1.5 - CL, qc + 1.5 + CL, 19.5 - CL, 24.5 + CL,
+                                                    nb - 0.2, NUB_H + 0.2, 1.05)))
+    eye = vesica(EYE_Y[0] - EYE_Y[1], EYE_H)
+    for side in (1, -1):
+        s_c = arm_s_at_y(R, 0.5 * (EYE_Y[0] + EYE_Y[1]), side)
+        o, u, v, w = arm_frame(R, s_c, side, n_face=T_ARM)
+        cut.append(deboss_on_plane(o + v * 20.0, u, v, w, eye, EYE_D))
+        ring2 = Point(0, 0).buffer(2.2, quad_segs=24).difference(Point(0, 0).buffer(1.3, quad_segs=24))
+        cut.append(deboss_on_plane(o + v * 20.0 - w * EYE_D, u, v, w, ring2, 0.6))
+    s_c = arm_s_at_y(R, 0.5 * (LOGO_Y[0] + LOGO_Y[1]), 1)
+    o, u, v, w = arm_frame(R, s_c, 1, n_face=T_ARM)
+    txt = text_geom(LOGO, LOGO_CAP, length=abs(LOGO_Y[1] - LOGO_Y[0]))
+    cut.append(deboss_on_plane(o + v * 20.0, u, v, w, txt, DEBOSS))
+    return P1 - m3.Manifold.batch_boolean(cut, m3.OpType.Add)
 
 
 def rail_cavity(R, s2, seg=2.0):
@@ -747,7 +851,7 @@ def head(C):
 
 
 def fit_check(D, meshes):
-    R = D.R
+    R = D.R2
     res = {}
     P1 = meshes["P1"]
     # cornea / glabella
@@ -772,6 +876,11 @@ def fit_check(D, meshes):
     zmin = min(float(m.vertices[(m.vertices[:, 1] < -80) & (m.vertices[:, 1] > -110) & (np.abs(m.vertices[:, 0]) > 50), 2].min())
                for m in meshes.values() if ((m.vertices[:, 1] < -80) & (m.vertices[:, 1] > -110)).any())
     res["ear_top_clearance_mm"] = round(zmin, 2)
+    # band (P2/P3) vs the 562 design headform at the as-printed nominal position
+    aa, bb, yy = head(ell_perim(78, 100))
+    bv = np.concatenate([meshes[k].vertices for k in ("P2", "P3")])
+    res["band_clear_562_nominal_mm"] = round(float(plan_clear(bv[bv[:, 2] > 8, :2], aa, bb, yy).min()), 2)
+    res["back_ring"] = dict((k, round(v, 2)) for k, v in R.back_circle.items() if k != "tangent")
     # adjustment model: band from arm end to arm end = printed back arc scaled in Y about Y_END
     s_ends = np.array([R.s_end, R.L - R.s_end])
     ss = np.linspace(R.s_end, R.L - R.s_end, 4000)
@@ -794,7 +903,7 @@ def fit_check(D, meshes):
         y_need = yy - bb - 0.5
         k_s = (y_need - Y_END) / (y0b - Y_END)
         dL = blen(k_s) - L0
-        pos = (N_POS - 1) - dL / PITCH
+        pos = K_NOM - dL / PITCH
         cl = float(plan_clear(band(k_s), aa, bb, yy).min())
         rows.append(dict(head_C=C, band_extra_mm=round(dL, 1), detent_position=round(pos, 2),
                          in_range=bool(-0.5 <= pos <= N_POS - 1 + 0.5), min_band_clear_mm=round(cl, 2)))
@@ -813,27 +922,38 @@ def fit_check(D, meshes):
         return 0.5 * (lo + hi)
 
     travel = PITCH * (N_POS - 1)
-    res["adjust"] = dict(positions=N_POS, pitch_mm=PITCH, travel_mm=travel,
-                         ring_inner_perimeter_min_mm=round(R.L, 1), ring_inner_perimeter_max_mm=round(R.L + travel, 1),
-                         head_circumference_min_setting_mm=round(C_for(0.0), 1),
-                         head_circumference_max_setting_mm=round(C_for(travel), 1))
+    tight, loose = -PITCH * (N_POS - 1 - K_NOM), PITCH * K_NOM
+    res["adjust"] = dict(positions=N_POS, pitch_mm=PITCH, travel_mm=travel, printed_position=K_NOM,
+                         ring_inner_perimeter_nominal_mm=round(R.L, 1),
+                         ring_inner_perimeter_min_mm=round(R.L + tight, 1), ring_inner_perimeter_max_mm=round(R.L + loose, 1),
+                         head_circumference_min_setting_mm=round(C_for(tight), 1),
+                         head_circumference_max_setting_mm=round(C_for(loose), 1),
+                         concentric_positions=[k for k in range(N_POS)
+                                               if (D.sig_mouth - R.back_circle["line_len"]) >= (RAIL_W - SIG_E) + PITCH * (k - K_NOM)])
     return res
 
 
-def gate(D, meshes, M, feats):
+def gate(D, files, feats, angles):
+    """All gates run on the EXPORTED STL files: files[k] = (print-oriented STL, assembly-coordinate STL)."""
     import build as B
-    res = dict(variant=NAME, rev="0.3", caption=CAPTION, method=__doc__.split("\n\n")[1].replace("\n", " "),
-               parts={}, interference_mm3={}, min_gap_mm={})
-    oriented = {}
-    for k, m in meshes.items():
-        mp, ang = print_orient(m)
-        oriented[k] = mp
+    res = dict(variant=NAME, rev="0.3b", caption=CAPTION, method=__doc__.split("\n\n")[1].replace("\n", " "),
+               parts={}, interference_mm3={}, min_gap_mm={}, files={})
+    meshes, M = {}, {}
+    for k, (fp, fa) in files.items():
+        mp = trimesh.load(fp)
+        m = trimesh.load(fa)
+        meshes[k] = m
+        M[k] = mf(m)
+        comps = mp.split(only_watertight=False)
+        ang = angles.get(k)
         ext = mp.extents
         oh, _ = overhang(mp)
         ws = B.wall_samples(m, n=3000)
-        row = dict(watertight=bool(m.is_watertight), winding_consistent=bool(m.is_winding_consistent),
-                   bodies=int(m.body_count), volume_mm3=round(float(m.volume), 1),
-                   bbox_print_mm=[round(float(e), 1) for e in ext], bed_rotation_deg=round(ang, 1),
+        res["files"][k] = dict(print=Path(fp).name, sha256=hashlib.sha256(Path(fp).read_bytes()).hexdigest())
+        row = dict(watertight=bool(mp.is_watertight), winding_consistent=bool(mp.is_winding_consistent),
+                   bodies=int(len(comps)), bodies_watertight=int(sum(c.is_watertight for c in comps)),
+                   volume_mm3=round(float(mp.volume), 1),
+                   bbox_print_mm=[round(float(e), 1) for e in ext], bed_rotation_deg=None if ang is None else round(ang, 1),
                    fits_250x210_with_6mm_brim=bool(ext[0] + 2 * BRIM <= BED[0] and ext[1] + 2 * BRIM <= BED[1]),
                    fits_220x220=bool(ext[0] <= 220 and ext[1] <= 220), z_le_200=bool(ext[2] <= 200),
                    fits_180x180=bool(ext[0] <= 180 and ext[1] <= 180),
@@ -845,24 +965,42 @@ def gate(D, meshes, M, feats):
         for b in names[i + 1:]:
             res["interference_mm3"][f"{a}~{b}"] = round(float((M[a] ^ M[b]).volume()), 4)
             res["min_gap_mm"][f"{a}~{b}"] = round(float(M[a].min_gap(M[b], 3.0)), 3)
+    lam_t = TG[1] - HSLIT_N[1]
+    lam_x = 0.5 * (HOOK_Q[0] + HOOK_Q[1]) + 5.0
     res["joints"] = dict(
-        front="vertical drop-in T-hook (P2/P3 -> P1), friction nub", clearance_per_side_mm=CL,
+        front="vertical drop-in T-hook (P2/P3 -> frozen P1), snap nub on a 21 mm lamella", clearance_per_side_mm=CL,
         hook_shoulder_bearing_mm=[round(TG[0] - HOOK_N[0], 2), round(HOOK_N[1] - TG[1], 2)],
-        nub_engagement_mm=round(NUB_H - CL, 2),
-        rear="U-rail on P3, ratchet tooth on a 1.8 mm spring prong of P2 (plan slit, 22 mm)",
+        nub_interference_on_insertion_mm=round(NUB2_TOP - POCKET_HEAD_N[1], 2),
+        nub_gap_to_dimple_floor_mm=round(HOOK_N[1] + CL - 0.2 + NUB_H + 0.2 - NUB2_TOP, 2),
+        lamella_mm=dict(thickness_neck=round(lam_t, 2), slit=round(HSLIT_N[1] - HSLIT_N[0], 2), nub_arm=lam_x,
+                        strain_pct=round(1.5 * lam_t * (NUB2_TOP - POCKET_HEAD_N[1]) / lam_x ** 2 * 100, 2)),
+        rear="U-rail on P3, ratchet tooth on a 1.6 mm spring prong of P2 (plan slit, 22 mm)",
         rail_clearance_per_side_mm=CL, detent_engagement_mm=round(TOOTH["h"] - CL, 2),
         prong_deflection_needed_mm=round(TOOTH["h"] - CL, 2), slit_mm=round(SLIT_N[1] - SLIT_N[0], 2),
-        prong_strain_pct=round(1.5 * 1.8 * (TOOTH["h"] - CL) / SLIT_L ** 2 * 100, 2),
+        slit_margin_mm=round(SLIT_N[1] - SLIT_N[0] - (TOOTH["h"] - CL), 2),
+        prong_mm=[round(SLIT_N[0] - TG_R[0], 2), round(TG_R[1] - SLIT_N[1], 2)],
+        prong_bed_contact_mm=round(SLIT_N[0] - TG_R[0] - CH_P2, 2),
+        release_window_mm=dict(width=round(WIN["w1"] - WIN["w0"], 2), outer_chamfer=WIN_CH),
+        prong_strain_pct=round(1.5 * 1.6 * (TOOTH["h"] - CL) / SLIT_L ** 2 * 100, 2),
         positions=N_POS, pitch_mm=PITCH, rear_stack_mm=RAIL_N[3])
     res["features"] = feats
     res["fit"] = fit_check(D, meshes)
+    res["p1_frozen"] = dict(sha256=res["files"]["P1"]["sha256"], expected=P1_FROZEN_SHA,
+                            unchanged=res["files"]["P1"]["sha256"] == P1_FROZEN_SHA)
     f = res["fit"]
     P = res["parts"]
     g = dict(
-        watertight_single_body=all(r["watertight"] and r["bodies"] == 1 and r["volume_mm3"] > 0 for r in P.values()),
+        exported_stl_one_watertight_body=all(r["watertight"] and r["bodies"] == 1 and r["bodies_watertight"] == 1
+                                             and r["volume_mm3"] > 0 for r in P.values()),
+        p1_unchanged=res["p1_frozen"]["unchanged"],
         bed_250x210_brim=all(r["fits_250x210_with_6mm_brim"] and r["bbox_print_mm"][2] <= 200 for r in P.values()),
         interference_zero=all(v < 1e-3 for v in res["interference_mm3"].values()),
-        min_gap_ge_0p25=all(v >= 0.25 or v > 2.9 for v in res["min_gap_mm"].values()),
+        min_gap_ok=all(v >= (0.1 if k.startswith("P1") else 0.25) for k, v in res["min_gap_mm"].items()),
+        slit_margin_ge_0p6=res["joints"]["slit_margin_mm"] >= 0.6,
+        prong_bed_contact_ge_1p4=res["joints"]["prong_bed_contact_mm"] >= 1.4,
+        nub_interference_0p45_0p5=0.45 <= res["joints"]["nub_interference_on_insertion_mm"] <= 0.5,
+        release_window_ge_2p5=res["joints"]["release_window_mm"]["width"] >= 2.5,
+        band_clears_562_head_at_nominal=res["fit"]["band_clear_562_nominal_mm"] >= 0,
         wall_p5_ge_1p6=all((r["wall"].get("p5") or 0) >= 1.6 for r in P.values()),
         overhang_P2_P3_le_5mm2=P["P2"]["overhang_area_mm2"] <= 5 and P["P3"]["overhang_area_mm2"] <= 5,
         overhang_P1_le_300mm2_bridges=P["P1"]["overhang_area_mm2"] <= 300,
@@ -874,7 +1012,7 @@ def gate(D, meshes, M, feats):
     )
     res["gates"] = g
     res["pass"] = all(g.values())
-    return res, oriented
+    return res
 
 
 
@@ -923,103 +1061,105 @@ def write_print_order(out, res):
     P, f, j = res["parts"], res["fit"], res["joints"]
     t = {k: estimate(P[k]["volume_mm3"], e) for k, e in (("P1", 10), ("P2", 5), ("P3", 6))}
     g = {k: P[k]["volume_mm3"] / 1000 * RHO["PLA"] for k in P}
-    rows = "\n".join(f"| {r['head_C']:.0f} | {r['detent_position']:.1f} | {'yes' if r['in_range'] else 'NO'} |"
-                     for r in f["sizing"])
+    ad = f["adjust"]
+    rows = "\n".join(f"| {r['head_C']:.0f} | {r['detent_position']:.1f} → click {int(round(r['detent_position']))} | "
+                     f"{'yes' if r['in_range'] else 'NO'} |" for r in f["sizing"])
     pp = lambda k: f"{P[k]['bbox_print_mm'][0]:.0f} x {P[k]['bbox_print_mm'][1]:.0f} x {P[k]['bbox_print_mm'][2]:.0f} mm"  # noqa: E731
-    L = f"""# PRINT ORDER — PitchIQ **PitchShield** (Rev-0.3, 3 printers)
+    sha = {k: res["files"][k]["sha256"][:12] for k in res["files"]}
+    L = f"""# PRINT ORDER — PitchIQ **PitchShield** (Rev-0.3b, 3 printers)
 
 > **Unvalidated display prototype — not eye protection.** Demo-day wearable mock-up; not tested to any standard.
 
-Generated by `hardware/glasses/shield.py` (gates: `gates.json`, all **PASS**). Printer: Original Prusa **MK3.5 / MK3.5S**,
-0.4 mm nozzle, bed 250 x 210 x 220. Every part prints **upside-down on its flat top edge** (the Z=+26 plane, 4.5 mm
-brow rim / arm tops / band tops), **no supports anywhere**. Every bed edge has a 0.4 x 45° elephant-foot chamfer.
+Generated by `hardware/glasses/shield.py`; every gate below was measured on the **exported STL files** (`gates.json`, all
+**PASS**). Printer: Original Prusa **MK3.5 / MK3.5S**, 0.4 mm nozzle, bed 250 x 210 x 220. Every part prints
+**upside-down on its flat top edge** (the Z=+26 plane), **no supports anywhere**.
 
-## Common settings (PrusaSlicer, "0.20mm SPEED @MK3.5")
-- Layer **0.20 mm**, first layer 0.20 mm, extrusion width 0.45 mm, **4 perimeters**, top/bottom 5/4,
-  infill **15 % gyroid**, seam aligned (rear), **supports: none** (check "Supports: none" — the slicer may offer them for
-  the two receiver-pocket floors on P1; they are ≤ 8 mm bridges and print clean without).
-- **Brim 6 mm** on all three (outer + inner brim, brim gap 0.2 mm); the bands are tall thin curved walls.
-- Fan: PLA 100 % from layer 3; bridges 100 %.
-- Arrange: keep the rotation in the STL (already rotated to fit 250 x 210 with the brim; just "Arrange" off).
+**P1 is FROZEN** (already printing): `P1_front.stl` sha256 `{sha['P1']}…` is unchanged from Rev-0.3a. Rev-0.3b only
+replaces **P2** (`{sha['P2']}…`) and **P3** (`{sha['P3']}…`), refitted to that exact P1.
 
-| Printer | File | Material / colour | Nozzle / bed | Print bbox (X x Y x Z) | Est. time* | Est. filament* |
-|---|---|---|---|---|---|---|
-| **#1** | `P1_front.stl` | matte **black PLA** (or translucent smoke/black **PETG**, below) | PLA 215 / 60 °C | {pp('P1')} | **~{t['P1']/60:.1f} h** | {g['P1']:.0f} g |
-| **#2** | `P2_back_left.stl` | matte **black or white PLA** | 215 / 60 °C | {pp('P2')} | **~{t['P2']:.0f} min** | {g['P2']:.0f} g |
-| **#3** | `P3_back_right.stl` | matte **white or black PLA** (lime accent: optional colour change, see below) | 215 / 60 °C | {pp('P3')} | **~{t['P3']:.0f} min** | {g['P3']:.0f} g |
-
-\\*Volume-based estimate, NOT a slicer result: solid volume / {FLOW:.0f} mm³/s + heat-up, first layer and brim
-(P1 {P['P1']['volume_mm3']/1000:.1f} cm³, P2 {P['P2']['volume_mm3']/1000:.1f} cm³, P3 {P['P3']['volume_mm3']/1000:.1f} cm³; grams at
-PLA 1.24 g/cm³, solid — real grams are a little lower with 15 % infill in the 4.5 mm arms). Slice to confirm; all are well
-inside the P1 ≤ 3 h / P2, P3 ≤ 2 h budget.
-
-**P1 in PETG (translucent smoke):** 240 °C nozzle, 85 °C bed, part cooling 30–50 %, bridges 50 %, **textured PEI sheet,
-no glue stick** (do not print PETG on the smooth sheet without a release agent). Slow outer perimeter to 40 mm/s for
-clarity. Same orientation, same 6 mm brim.
-
-**Lime accent (optional, colour change only):** simplest is P2 entirely in lime PLA (it shows as the strap tail on the
-left). Or on P3 add a filament change (M600) at print Z = 12.2 mm: everything above it (the band's lower edge when worn,
-the lower part of the pod and the rail floor) prints lime. No extra parts.
-
-## Orientation per part (already applied in the STLs)
-- **P1 front**: brow rim + arm tops on the bed, shield hangs upward, nose notch opens at the top of the print.
-  Bed footprint = 4.5 mm brow rim and 4.5 mm arms (0.4 chamfer → ~3.7 mm contact) + 6 mm brim. Only bridges: the two
-  receiver-pocket floors (≤ 7.8 mm span). Louvres, camera window, eye windows and the PITCHIQ deboss are sheared 45°/52°
-  so they are self-supporting.
-- **P2 back-left**: band top edge on the bed (12 mm tall, 4.5 mm thick tongue). Zero overhang.
-- **P3 back-right**: band/rail/pod top edges on the bed. Rail roof is a 52° gable; pod flanks 52°. Zero overhang.
-
-## Gate summary (from gates.json)
-| gate | P1 | P2 | P3 |
+## Settings per printer
+| | **#1 P1 front** | **#2 P2 back-left** | **#3 P3 back-right** |
 |---|---|---|---|
-| watertight, 1 body | {P['P1']['watertight']} / {P['P1']['bodies']} | {P['P2']['watertight']} / {P['P2']['bodies']} | {P['P3']['watertight']} / {P['P3']['bodies']} |
+| File | `P1_front.stl` | `P2_back_left.stl` | `P3_back_right.stl` |
+| Profile | **0.20mm STRUCTURAL @MK3.5** | 0.20mm SPEED @MK3.5 | 0.20mm SPEED @MK3.5 |
+| Material / colour | matte **black PLA**, or translucent smoke/black **PETG** | matte black or white PLA (or lime) | matte white or black PLA |
+| Nozzle / bed | PLA **215 / 60 °C** (PETG **240 / 85 °C**) | 215 / 60 °C | 215 / 60 °C |
+| Layer | 0.20 mm | 0.20 mm | 0.20 mm |
+| Perimeters / infill | 4 / 15 % gyroid | 4 / 15 % gyroid | 4 / 15 % gyroid |
+| Supports | **none** | none | none |
+| Brim | **outer only, 6–8 mm, gap 0–0.1 mm** | outer only, 6 mm, gap 0–0.1 | outer only, 6 mm, gap 0–0.1 |
+| Print bbox (X x Y x Z) | {pp('P1')} | {pp('P2')} | {pp('P3')} |
+| Est. time\* | **~{t['P1']/60:.1f} h** | **~{t['P2']:.0f} min** | **~{t['P3']:.0f} min** |
+| Est. filament\* | {g['P1']:.0f} g | {g['P2']:.0f} g | {g['P3']:.0f} g |
+
+- **Brim: outer only.** In PrusaSlicer set *Brim type = Outer brim only* — an inner brim fills the receiver pockets, the
+  P2 spring slits and the P3 rail. Brim separation gap 0–0.1 mm.
+- PLA: fan 100 % from layer 3, bridges 100 %. **PETG (P1 only):** 240 °C / 85 °C, part cooling 30–50 %, bridges 50 %,
+  **textured PEI sheet, no glue stick**.
+- **P1 thin-wall check:** before printing P1, open the slicer *Preview* → feature types and scrub through the shield
+  height. The 2.25 mm shield must show 5 perimeters (or 4 + gap fill), with no "gap fill only" gaps or missing walls.
+  The receiver-pocket floors near the top of the print must show as *Bridge infill*.
+- Keep the rotation baked into the STLs (they are already turned to fit 250 x 210 with the brim).
+- \*Times and grams are **volume-based estimates, not slicer results**: solid volume / {FLOW:.0f} mm³/s + heat-up and
+  brim; PLA 1.24 g/cm³, solid (P1 {P['P1']['volume_mm3']/1000:.1f} cm³, P2 {P['P2']['volume_mm3']/1000:.1f} cm³,
+  P3 {P['P3']['volume_mm3']/1000:.1f} cm³). STRUCTURAL on P1 adds roughly 20–30 %; still inside the 3 h budget.
+- Optional lime accent: print P2 in lime PLA. No extra parts.
+
+## Gates (measured on the exported STLs)
+| gate | P1 (frozen) | P2 | P3 |
+|---|---|---|---|
+| bodies in STL / watertight bodies | {P['P1']['bodies']} / {P['P1']['bodies_watertight']} | {P['P2']['bodies']} / {P['P2']['bodies_watertight']} | {P['P3']['bodies']} / {P['P3']['bodies_watertight']} |
 | overhang > 50° from vertical, off-bed (mm²) | {P['P1']['overhang_area_mm2']} (pocket-floor bridges) | {P['P2']['overhang_area_mm2']} | {P['P3']['overhang_area_mm2']} |
 | sampled wall p5 / median (mm) | {P['P1']['wall']['p5']} / {P['P1']['wall']['median']} | {P['P2']['wall']['p5']} / {P['P2']['wall']['median']} | {P['P3']['wall']['p5']} / {P['P3']['wall']['median']} |
 | fits 250 x 210 incl. 6 mm brim | {P['P1']['fits_250x210_with_6mm_brim']} | {P['P2']['fits_250x210_with_6mm_brim']} | {P['P3']['fits_250x210_with_6mm_brim']} |
-| fits 180 x 180 | {P['P1']['fits_180x180']} | {P['P2']['fits_180x180']} | {P['P3']['fits_180x180']} |
 
-Assembled interference: {res['interference_mm3']} mm³; min gaps {res['min_gap_mm']} mm.
-Fit (design headform 156 x 200, brow plane): cornea → shield **{f['cornea_to_shield_mm'][0]} mm**, glabella → brow rim
-**{f['glabella_to_shield_mm']} mm**, temples **{f['temple_clear_P1_nominal_mm']} mm** (600 mm head: {f['temple_clear_P1_head600_mm']} mm → the arms
-flex out ~1 mm), ear-top line → lowest band edge **+{f['ear_top_clearance_mm']} mm**.
+Assembled (nominal) interference {res['interference_mm3']} mm³; min gaps {res['min_gap_mm']} mm (0.15 = the snap nub
+sitting in its P1 dimple; all sliding faces 0.30).
+Fit: cornea → shield **{f['cornea_to_shield_mm'][0]} mm**, glabella → brow rim **{f['glabella_to_shield_mm']} mm**, temples
+**{f['temple_clear_P1_nominal_mm']} mm**, ear-top line → lowest edge **+{f['ear_top_clearance_mm']} mm**, back band ↔ 562 mm design
+headform at the printed position **{f['band_clear_562_nominal_mm']} mm** (no clipping).
 
 ## Assembly (no glue, no tools)
-1. Snap off the brims; run a fingernail along the receiver pockets and the P3 rail mouth to clear any brim/stringing.
-2. **P2 into P3 (rear buckle):** hold P3 with the pod facing you. Push P2's **slotted tail** (spring prong with the small
-   saw-tooth facing OUT) into the open end of P3's **rail** (the slotted channel left of the pod), sliding toward the pod.
-   It clicks into the first window. Do this before closing the ring.
-3. **Right side:** with the frame the right way up, lower P3's **front T-hook** straight down into the right arm's
-   receiver pocket (the open slot at the arm end) until the top edges are flush; the friction nub clicks.
-4. **Left side:** lower P2's front T-hook into the left receiver the same way. The ring is now closed. Headband tension
-   pulls the T-hooks against solid shoulders ({j['hook_shoulder_bearing_mm']} mm bearing each side), so they cannot pull out sideways.
+1. Snap off the brims. Run a fingernail through the P1 receiver pockets, the P2 slits and the P3 rail.
+2. **Buckle first:** push P2's **slotted tail** (saw-tooth facing OUT) into the open end of P3's **rail** (the windowed
+   channel left of the pod) toward the pod until it clicks. Stop at **click 7** (the printed nominal position): count the
+   windows from the rail mouth, 0 = first window.
+3. **Right side:** hold the frame the right way up and press P3's **front T-hook** straight down into the right arm's
+   receiver pocket. The nub snaps in (0.45 mm snap on a sprung lamella; firm thumb pressure, no tools).
+4. **Left side:** same with P2's front T-hook. Headband tension pulls the hooks against solid shoulders, so they cannot
+   pull out sideways. To remove a hook, lift it straight up.
 
-## Sizing (13 positions, 5 mm pitch, {j['positions'] * 0 + 60:.0f} mm travel)
-- **Tighten:** push P2's tail further into the rail toward the pod — it ratchets one click per 5 mm. Position 12 (tail
-  touching the rail end-stop) is the tightest; that is how the parts are printed (fits ≈ {f['adjust']['head_circumference_min_setting_mm']:.0f} mm heads).
-- **Loosen:** press the visible saw-tooth through its window with a fingernail and pull P2 back. The tooth has a
-  vertical catch face, so headband tension can never loosen it while worn; the tail can't leave the rail unless you
-  press the tooth at the last window on purpose.
-- Fit check: the brow rim must not touch the forehead (≥ 4 mm gap); the band rests on the back of the head.
+## Sizing (13 clicks, 5 mm pitch, 60 mm travel)
+- **Tighten:** push P2's tail further toward the pod; it ratchets one click per 5 mm. **Loosen:** push the saw-tooth in
+  through its window (chamfered, 3.1 mm wide) with a fingernail and slide P2 back. The catch face is vertical, so headband
+  tension cannot loosen it while worn.
+- Printed at click {ad['printed_position']} (≈ 570 mm head). Range: heads **{ad['head_circumference_min_setting_mm']:.0f}–{ad['head_circumference_max_setting_mm']:.0f} mm**
+  (ring inner perimeter {ad['ring_inner_perimeter_min_mm']:.0f}–{ad['ring_inner_perimeter_max_mm']:.0f} mm). The rail and tongue are concentric arcs
+  (R {f['back_ring']['R']:.1f}) over clicks {ad['concentric_positions'][0]}–{ad['concentric_positions'][-1]}; at clicks 11–12 the last few mm of P2's straight run enter the rail and flex slightly.
+- The brow rim must not touch the forehead; the band rests on the back of the head. For heads under ~545 mm, add 3 mm
+  EVA foam pads inside the brow rim (centre, 30 x 10 mm) and behind the pod.
 
-| head circumference at brow (mm) | buckle position (0 loosest … 12 tightest) | in range |
+| head circumference at brow (mm) | click (0 loosest … 12 tightest) | in range |
 |---|---|---|
 {rows}
 
-Range achieved: heads **{f['adjust']['head_circumference_min_setting_mm']:.0f} – {f['adjust']['head_circumference_max_setting_mm']:.0f} mm** (ring inner perimeter
-{f['adjust']['ring_inner_perimeter_min_mm']:.0f} → {f['adjust']['ring_inner_perimeter_max_mm']:.0f} mm). For heads below ~545 mm, or if the frame
-sits too far off the face, stick **3 mm EVA foam pads** on the inner face of the brow rim (centre, 30 x 10 mm) and inside the
-back band behind the pod.
+## Known limitation (P1 frozen)
+P1's arms are rigid at 4.9 mm temple clearance on the design headform. A 600 mm head is wider than the arm spacing by
+~{abs(f['temple_clear_P1_head600_mm']):.1f} mm per side, so **the arms flex outward ~1 mm** on very large heads. This is expected and safe for PLA arms
+of this length. A wider arm flare is deferred to the next P1 revision.
 
 ## Joint data
-- Front: vertical drop-in T-hook, **{j['clearance_per_side_mm']} mm/side** clearance, positive bottom stop (pocket floor),
-  friction nub engagement {j['nub_engagement_mm']} mm.
-- Rear: U-rail on P3 (stack {j['rear_stack_mm']} mm), tongue {j['rail_clearance_per_side_mm']} mm/side, ratchet tooth engagement
-  **{j['detent_engagement_mm']} mm** on a 1.8 mm spring prong (22 mm plan slit, {j['slit_mm']} mm gap, strain {j['prong_strain_pct']} %),
-  hard end-stop at position 12.
+- Front: vertical drop-in T-hook, **{j['clearance_per_side_mm']} mm/side**, positive bottom stop. Snap nub **{j['nub_interference_on_insertion_mm']} mm**
+  interference on insertion against the existing P1 pocket wall, carried by a {j['lamella_mm']['thickness_neck']} mm lamella (slit {j['lamella_mm']['slit']} mm,
+  nub {j['lamella_mm']['nub_arm']:.1f} mm from the root, strain ≈ {j['lamella_mm']['strain_pct']} %). At rest the nub sits {j['nub_gap_to_dimple_floor_mm']} mm off the dimple floor.
+- Rear: U-rail on P3 (stack {j['rear_stack_mm']:.2f} mm), tongue {j['rail_clearance_per_side_mm']} mm/side. Ratchet tooth engagement **{j['detent_engagement_mm']} mm**
+  on a {j['prong_mm'][1]} mm spring prong. The slit is **{j['slit_mm']} mm**, so the {j['prong_deflection_needed_mm']} mm deflection leaves {j['slit_margin_mm']} mm margin
+  (strain {j['prong_strain_pct']} %). Prong bed contact is {j['prong_bed_contact_mm']} mm (P2 bed chamfer 0.2, none inside the slit). Hard end-stop at click 12.
 
 Unvalidated display prototype — not eye protection.
 """
     (Path(out) / "PRINT_ORDER.md").write_text(L, encoding="utf-8")
+
 
 # ───────────────────────────── main ─────────────────────────────────────────
 def main():
@@ -1037,38 +1177,53 @@ def main():
     t0 = time.time()
     D = Design(a.voxel)
     R = D.R
-    print(f"ring L={R.L:.1f} s_end={R.s_end:.1f} s_tan={R.s_tan:.1f} sig_mouth={D.sig_mouth:.1f} "
+    print(f"ring L={R.L:.1f}/{D.R2.L:.1f} back {D.R2.back_circle} s_end={R.s_end:.1f} sig_mouth={D.sig_mouth:.1f} "
           f"P2 sigma {D.sig_p2} P3 sigma {D.sig_p3}  setup {D.t_setup:.1f}s", flush=True)
     meshes, M, feats = build(D)
-    res, oriented = gate(D, meshes, M, feats)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    fn = {"P1": "P1_front.stl", "P2": "P2_back_left.stl", "P3": "P3_back_right.stl"}
+    asm = out / "_assembly"
+    stage = out / "_staging"
+    asm.mkdir(exist_ok=True)
+    stage.mkdir(exist_ok=True)
+    files, angles = {}, {}
+    for k, m in meshes.items():
+        if k == "P1" and FREEZE_P1:
+            files[k] = (OUT / fn[k], OUT / "_assembly" / fn[k])   # frozen: read only, always the real export
+            continue
+        mp, ang = print_orient(m)
+        angles[k] = ang
+        export_clean(mp, stage / fn[k])
+        export_clean(m, stage / ("asm_" + fn[k]))
+        files[k] = (stage / fn[k], stage / ("asm_" + fn[k]))
+    res = gate(D, files, feats, angles)
     res["voxel_mm"] = a.voxel
     res["build_s"] = round(time.time() - t0, 1)
-    (out / "gates.json").write_text(json.dumps(res, indent=1))
     print(json.dumps(res["gates"], indent=1), flush=True)
-    print("parts:", json.dumps({k: {kk: v[kk] for kk in ("bbox_print_mm", "volume_mm3", "overhang_area_mm2", "wall")}
+    print("parts:", json.dumps({k: {kk: v[kk] for kk in ("bbox_print_mm", "volume_mm3", "overhang_area_mm2", "bodies", "wall")}
                                 for k, v in res["parts"].items()}, indent=1))
-    print("fit:", json.dumps(res["fit"], indent=1))
+    print("fit:", json.dumps({k: v for k, v in res["fit"].items() if k != "sizing"}, indent=1))
+    print("joints:", json.dumps(res["joints"], indent=1))
     print("gaps:", res["min_gap_mm"], "interf:", res["interference_mm3"])
-    fn = {"P1": "P1_front.stl", "P2": "P2_back_left.stl", "P3": "P3_back_right.stl"}
-    try:
-        export_step(meshes, out / "assembly.step")
-    except Exception as e:  # STEP is a convenience copy; STLs are the print files
-        print("STEP export failed:", e)
-    asm = out / "_assembly"
-    asm.mkdir(exist_ok=True)
-    for k, m in meshes.items():
-        m.export(asm / fn[k])
     if res["pass"]:
-        for k, mp in oriented.items():
-            mp.export(out / fn[k])
+        import shutil
+        for k in files:
+            if k == "P1" and FREEZE_P1:
+                continue
+            shutil.move(str(stage / fn[k]), str(out / fn[k]))
+            shutil.move(str(stage / ("asm_" + fn[k])), str(asm / fn[k]))
+            res["files"][k]["print"] = fn[k]
+        (out / "gates.json").write_text(json.dumps(res, indent=1))
+        try:
+            export_step({k: trimesh.load(asm / fn[k]) for k in fn}, out / "assembly.step")
+        except Exception as e:  # STEP is a convenience copy; STLs are the print files
+            print("STEP export failed:", e)
         write_print_order(out, res)
-        print(f"PASS - STLs + PRINT_ORDER.md written to {out}  ({time.time() - t0:.0f}s)")
+        print(f"PASS - P2/P3 STLs + PRINT_ORDER.md written to {out}  ({time.time() - t0:.0f}s)")
     else:
-        for k, mp in oriented.items():
-            mp.export(out / ("FAILED_" + fn[k]))
-        print("GATES FAILED - STLs NOT written as print files")
+        (stage / "gates.json").write_text(json.dumps(res, indent=1))
+        print("GATES FAILED - print files NOT replaced; see", stage)
     if not a.no_render:
         import shield_render
         shield_render.render_all(out, res)

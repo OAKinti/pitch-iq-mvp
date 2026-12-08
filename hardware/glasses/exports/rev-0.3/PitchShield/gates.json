@@ -1,6 +1,6 @@
 {
  "variant": "PitchShield",
- "rev": "0.3",
+ "rev": "0.3b",
  "caption": "unvalidated display prototype - not eye protection",
  "method": "Unvalidated display prototype - not eye protection.",
  "parts": {
@@ -8,13 +8,14 @@
    "watertight": true,
    "winding_consistent": true,
    "bodies": 1,
+   "bodies_watertight": 1,
    "volume_mm3": 34228.8,
    "bbox_print_mm": [
     188.8,
     148.4,
     48.0
    ],
-   "bed_rotation_deg": 176.0,
+   "bed_rotation_deg": null,
    "fits_250x210_with_6mm_brim": true,
    "fits_220x220": true,
    "z_le_200": true,
@@ -33,13 +34,14 @@
    "watertight": true,
    "winding_consistent": true,
    "bodies": 1,
-   "volume_mm3": 5530.3,
+   "bodies_watertight": 1,
+   "volume_mm3": 4571.1,
    "bbox_print_mm": [
-    94.1,
-    53.0,
+    84.7,
+    44.0,
     11.9
    ],
-   "bed_rotation_deg": 100.0,
+   "bed_rotation_deg": 91.0,
    "fits_250x210_with_6mm_brim": true,
    "fits_220x220": true,
    "z_le_200": true,
@@ -47,24 +49,25 @@
    "overhang_area_mm2": 1.9,
    "wall": {
     "n": 3000,
-    "min": 0.26,
-    "p1": 1.54,
-    "p5": 1.8,
-    "median": 4.5,
-    "frac_below_min_wall": 0.01
+    "min": 0.24,
+    "p1": 1.27,
+    "p5": 1.6,
+    "median": 3.65,
+    "frac_below_min_wall": 0.02
    }
   },
   "P3": {
    "watertight": true,
    "winding_consistent": true,
    "bodies": 1,
-   "volume_mm3": 14137.0,
+   "bodies_watertight": 1,
+   "volume_mm3": 14080.4,
    "bbox_print_mm": [
-    157.8,
-    118.2,
+    160.6,
+    119.5,
     17.1
    ],
-   "bed_rotation_deg": 43.0,
+   "bed_rotation_deg": 47.0,
    "fits_250x210_with_6mm_brim": true,
    "fits_220x220": true,
    "z_le_200": true,
@@ -73,10 +76,10 @@
    "wall": {
     "n": 3000,
     "min": 0.61,
-    "p1": 1.74,
-    "p5": 1.79,
+    "p1": 1.37,
+    "p5": 1.7,
     "median": 3.6,
-    "frac_below_min_wall": 0.01
+    "frac_below_min_wall": 0.02
    }
   }
  },
@@ -86,27 +89,58 @@
   "P2~P3": 0.0
  },
  "min_gap_mm": {
-  "P1~P2": 0.298,
-  "P1~P3": 0.25,
+  "P1~P2": 0.148,
+  "P1~P3": 0.148,
   "P2~P3": 0.293
  },
+ "files": {
+  "P1": {
+   "print": "P1_front.stl",
+   "sha256": "dad50bf1832ace4f2a9993d99794a7b6a1167d423e926270af96023b4c7b55e8"
+  },
+  "P2": {
+   "print": "P2_back_left.stl",
+   "sha256": "e31b92116dfcbf1f446cafd57ca3b77a836f601bd3a197fa7e5d14836bf6cc2e"
+  },
+  "P3": {
+   "print": "P3_back_right.stl",
+   "sha256": "30831fb22ccff89e81b1678e49d3ecb6731e74a45da9c91532a2ca593b47bf29"
+  }
+ },
  "joints": {
-  "front": "vertical drop-in T-hook (P2/P3 -> P1), friction nub",
+  "front": "vertical drop-in T-hook (P2/P3 -> frozen P1), snap nub on a 21 mm lamella",
   "clearance_per_side_mm": 0.3,
   "hook_shoulder_bearing_mm": [
    1.35,
    1.35
   ],
-  "nub_engagement_mm": 0.3,
-  "rear": "U-rail on P3, ratchet tooth on a 1.8 mm spring prong of P2 (plan slit, 22 mm)",
+  "nub_interference_on_insertion_mm": 0.45,
+  "nub_gap_to_dimple_floor_mm": 0.15,
+  "lamella_mm": {
+   "thickness_neck": 1.6,
+   "slit": 0.6,
+   "nub_arm": 17.5,
+   "strain_pct": 0.35
+  },
+  "rear": "U-rail on P3, ratchet tooth on a 1.6 mm spring prong of P2 (plan slit, 22 mm)",
   "rail_clearance_per_side_mm": 0.3,
   "detent_engagement_mm": 0.7,
   "prong_deflection_needed_mm": 0.7,
-  "slit_mm": 0.9,
-  "prong_strain_pct": 0.39,
+  "slit_mm": 1.45,
+  "slit_margin_mm": 0.75,
+  "prong_mm": [
+   1.6,
+   1.6
+  ],
+  "prong_bed_contact_mm": 1.4,
+  "release_window_mm": {
+   "width": 3.1,
+   "outer_chamfer": 0.6
+  },
+  "prong_strain_pct": 0.35,
   "positions": 13,
   "pitch_mm": 5.0,
-  "rear_stack_mm": 8.7
+  "rear_stack_mm": 8.85
  },
  "features": {
   "logo_stroke_min_mm": 1.1,
@@ -123,72 +157,105 @@
   "temple_clear_P1_head540_mm": 8.11,
   "temple_clear_P1_head600_mm": -1.13,
   "ear_top_clearance_mm": 13.95,
+  "band_clear_562_nominal_mm": 3.59,
+  "back_ring": {
+   "yc": -110.52,
+   "R": 81.07,
+   "line_len": 13.71,
+   "arc_half": 110.25
+  },
   "sizing": [
    {
     "head_C": 540,
-    "band_extra_mm": 0.6,
-    "detent_position": 11.88,
+    "band_extra_mm": -16.2,
+    "detent_position": 10.24,
     "in_range": true,
     "min_band_clear_mm": 0.5
    },
    {
     "head_C": 550,
-    "band_extra_mm": 5.8,
-    "detent_position": 10.83,
+    "band_extra_mm": -10.9,
+    "detent_position": 9.17,
     "in_range": true,
     "min_band_clear_mm": 0.5
    },
    {
     "head_C": 562.3,
-    "band_extra_mm": 12.4,
-    "detent_position": 9.52,
+    "band_extra_mm": -4.2,
+    "detent_position": 7.84,
     "in_range": true,
     "min_band_clear_mm": 0.5
    },
    {
     "head_C": 570,
-    "band_extra_mm": 16.6,
-    "detent_position": 8.68,
+    "band_extra_mm": 0.0,
+    "detent_position": 7.0,
     "in_range": true,
     "min_band_clear_mm": 0.5
    },
    {
     "head_C": 580,
-    "band_extra_mm": 22.1,
-    "detent_position": 7.59,
+    "band_extra_mm": 5.5,
+    "detent_position": 5.89,
     "in_range": true,
     "min_band_clear_mm": 0.5
    },
    {
     "head_C": 590,
-    "band_extra_mm": 27.6,
-    "detent_position": 6.47,
+    "band_extra_mm": 11.1,
+    "detent_position": 4.77,
     "in_range": true,
     "min_band_clear_mm": 0.5
    },
    {
     "head_C": 600,
-    "band_extra_mm": 33.2,
-    "detent_position": 5.35,
+    "band_extra_mm": 16.8,
+    "detent_position": 3.64,
     "in_range": true,
-    "min_band_clear_mm": -0.25
+    "min_band_clear_mm": -0.08
    }
   ],
   "adjust": {
    "positions": 13,
    "pitch_mm": 5.0,
    "travel_mm": 60.0,
-   "ring_inner_perimeter_min_mm": 606.7,
-   "ring_inner_perimeter_max_mm": 666.7,
-   "head_circumference_min_setting_mm": 538.9,
-   "head_circumference_max_setting_mm": 646.3
+   "printed_position": 7,
+   "ring_inner_perimeter_nominal_mm": 626.1,
+   "ring_inner_perimeter_min_mm": 601.1,
+   "ring_inner_perimeter_max_mm": 661.1,
+   "head_circumference_min_setting_mm": 523.1,
+   "head_circumference_max_setting_mm": 631.5,
+   "concentric_positions": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ]
   }
  },
+ "p1_frozen": {
+  "sha256": "dad50bf1832ace4f2a9993d99794a7b6a1167d423e926270af96023b4c7b55e8",
+  "expected": "dad50bf1832ace4f2a9993d99794a7b6a1167d423e926270af96023b4c7b55e8",
+  "unchanged": true
+ },
  "gates": {
-  "watertight_single_body": true,
+  "exported_stl_one_watertight_body": true,
+  "p1_unchanged": true,
   "bed_250x210_brim": true,
   "interference_zero": true,
-  "min_gap_ge_0p25": true,
+  "min_gap_ok": true,
+  "slit_margin_ge_0p6": true,
+  "prong_bed_contact_ge_1p4": true,
+  "nub_interference_0p45_0p5": true,
+  "release_window_ge_2p5": true,
+  "band_clears_562_head_at_nominal": true,
   "wall_p5_ge_1p6": true,
   "overhang_P2_P3_le_5mm2": true,
   "overhang_P1_le_300mm2_bridges": true,
@@ -202,5 +269,5 @@
  },
  "pass": true,
  "voxel_mm": 0.25,
- "build_s": 45.8
+ "build_s": 45.3
 }
