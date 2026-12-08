@@ -16,6 +16,15 @@ import { SkeletonOverlay } from '../components/SkeletonOverlay';
 import { FilmStage } from '../components/FilmStage';
 import { DRILL_GUIDES, DrillCountdown, DrillWalkthrough } from '../components/DrillWalkthrough';
 import { GlassesPovStage } from '../components/GlassesPovStage';
+import {
+  ComboCounter,
+  EncouragementToast,
+  SessionProgressBar,
+  TodayStrip,
+  useEncouragement,
+} from '../components/drillfx/DrillFx';
+import { sessionProgress } from '../components/drillfx/helpers';
+import { DEFAULT_DAILY_GOAL, summarizeProgress } from '../domain/progress';
 import { MediapipePoseView, preloadLiveVision } from '../services/cv';
 import { getFilmClip } from '../services/cv/filmClips';
 import type { DrillResult, DrillType } from '../types/contracts';
@@ -186,6 +195,16 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
   const guide = DRILL_GUIDES[drill];
   const counting = countdown !== null;
   const showWalkthrough = howOpen && !running && !metricsDone && !counting;
+  const elapsedMs = snapshot?.elapsedMs ?? 0;
+  const progress = useMemo(() => summarizeProgress(app.results, app.now(), DEFAULT_DAILY_GOAL), [app.results, app.now]);
+  const toastText = useEncouragement({
+    drill,
+    running,
+    count,
+    elapsedMs,
+    progress: sessionProgress(drill, elapsedMs, count, metricsDone),
+  });
+  const showToday = !running && !metricsDone && !counting;
 
   const sourceChips = (
     <View style={styles.wrapRow}>
@@ -271,13 +290,12 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
 
   const stats = (
     <>
-      <View style={styles.counterCard}>
-        <SectionLabel text={isBall ? 'Touches' : 'Legs'} tone="muted" />
-        <Text testID="live-counter" style={styles.bigCounter}>
-          {String(count)}
-        </Text>
-        <Text style={styles.counterTimer}>{formatTimer(snapshot?.elapsedMs ?? 0)}</Text>
-      </View>
+      <ComboCounter
+        drill={drill}
+        count={count}
+        elapsedLabel={formatTimer(elapsedMs)}
+        running={running}
+      />
 
       <View style={styles.framing}>
         <SectionLabel
@@ -428,11 +446,30 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
           />
         ) : null}
 
+        <SessionProgressBar
+          drill={drill}
+          elapsedMs={elapsedMs}
+          count={count}
+          running={running}
+          complete={metricsDone}
+        />
+
+        {showToday ? (
+          <TodayStrip
+            streak={progress.streakDays}
+            earned={progress.today.earned}
+            goal={progress.today.goal}
+            progress={progress.today.progress}
+            met={progress.today.met}
+          />
+        ) : null}
+
         <View style={[styles.columns, wide && styles.columnsWide]}>
           <View style={[styles.stageCol, wide && styles.stageColWide]}>
             <View style={styles.stageWrap}>
               {stage}
               {counting ? <DrillCountdown value={countdown} /> : null}
+              <EncouragementToast text={toastText} />
             </View>
           </View>
           <View style={[styles.statsCol, wide && styles.statsColWide]}>{stats}</View>
@@ -466,30 +503,6 @@ const styles = StyleSheet.create({
   statsCol: { width: '100%', gap: spacing.lg },
   statsColWide: { flex: 2, width: undefined },
   stageWrap: { width: '100%', position: 'relative' },
-  counterCard: {
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: borders.hairline,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  bigCounter: {
-    color: colors.accent,
-    fontFamily: typography.family.display,
-    fontSize: typography.size.hero,
-    fontWeight: typography.weight.black,
-    textShadowColor: colors.accentGlow,
-    textShadowRadius: spacing.xl,
-    ...typography.tabular,
-  },
-  counterTimer: {
-    color: colors.telemetry,
-    fontFamily: typography.family.mono,
-    fontSize: typography.size.bodyLg,
-    ...typography.tabular,
-  },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   half: { width: '48%' },
   quarter: { width: '23.5%' },

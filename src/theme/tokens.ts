@@ -282,3 +282,42 @@ export const tokens = {
 } as const;
 export type Tokens = typeof tokens;
 export default tokens;
+
+/**
+ * drillfx slice (DD-BULLISH): in-session game feel on the drill screen and the onboarding coach.
+ * Additive only: every value here is new, nothing above is edited.
+ */
+export const drillfxTokens = {
+  /** Touches per combo level ("x2 Combo" at 10, "x3 Combo" at 20 ...). */
+  comboStep: 10,
+  /** Legs in the agility shuttle (matches the drill engine config). */
+  shuttleLegs: 6,
+  /** Ball mastery duration, used only to draw the session progress bar. */
+  ballDurationMs: 30000,
+  /** Expected XP range for one drill, mirrors `xpForResult` (40 base + up to 60). */
+  xpMin: 40,
+  xpMax: 100,
+  pop: { scale: 1.18, upMs: 90, downMs: 160 },
+  burstMs: 1800,
+  toast: { minGapMs: 6000, visibleMs: 2600, maxWidth: 360, offset: 12 },
+  segmentHeight: 10,
+  progressHeight: 10,
+  chipMinWidth: 96,
+  ringSize: 64,
+  ringStroke: 7,
+  flameSize: 36,
+  coachAvatar: 64,
+  coachGlyph: 40,
+  bubbleTail: 12,
+  stepSegmentHeight: 6,
+  stepDot: 8,
+  stepDotActive: 22,
+  colors: {
+    flame: palette.amber400,
+    flameCore: palette.gold400,
+    ring: palette.lime500,
+    ringTrack: palette.carbon700,
+    ball: palette.frost100,
+    ballPatch: palette.obsidian950,
+  },
+} as const;
