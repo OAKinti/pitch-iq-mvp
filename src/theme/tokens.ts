@@ -34,6 +34,18 @@ const palette = {
   limeGlow: 'rgba(198, 255, 0, 0.18)',
   cyanGlow: 'rgba(56, 225, 255, 0.16)',
   gridLine: 'rgba(232, 238, 242, 0.06)',
+  // Additive (ux slice): layered-surface helpers. Palette values above are unchanged.
+  bronze400: '#D08A55',
+  edgeLight: 'rgba(232, 238, 242, 0.10)',
+  limeBorder: 'rgba(198, 255, 0, 0.42)',
+  cyanBorder: 'rgba(56, 225, 255, 0.38)',
+  limeWash: 'rgba(198, 255, 0, 0.08)',
+  cyanWash: 'rgba(56, 225, 255, 0.08)',
+  limeGlowStrong: 'rgba(198, 255, 0, 0.30)',
+  cyanGlowStrong: 'rgba(56, 225, 255, 0.28)',
+  clear: 'rgba(7, 9, 11, 0)',
+  shadowDeep: 'rgba(0, 0, 0, 0.55)',
+  shadowSoft: 'rgba(0, 0, 0, 0.35)',
 } as const;
 
 export const colors = {
@@ -65,6 +77,20 @@ export const colors = {
   crownGold: palette.gold400,
   crownSilver: palette.silver300,
 
+  surfaceGlass: palette.carbon850,
+  edgeLight: palette.edgeLight,
+  accentBorder: palette.limeBorder,
+  telemetryBorder: palette.cyanBorder,
+  accentWash: palette.limeWash,
+  telemetryWash: palette.cyanWash,
+  accentGlowStrong: palette.limeGlowStrong,
+  telemetryGlowStrong: palette.cyanGlowStrong,
+  clear: palette.clear,
+  focusRing: palette.cyan400,
+  medalGold: palette.gold400,
+  medalSilver: palette.silver300,
+  medalBronze: palette.bronze400,
+
   skeletonJoint: palette.cyan400,
   skeletonBone: palette.lime500,
 
@@ -83,6 +109,7 @@ export const spacing = {
   xl: 24,
   xxl: 32,
   xxxl: 48,
+  section: 64,
   gutter: 16,
 } as const;
 
@@ -91,6 +118,7 @@ export const radii = {
   sm: 4,
   md: 8,
   lg: 14,
+  xl: 20,
   pill: 999,
 } as const;
 
@@ -100,8 +128,17 @@ export const borders = {
   accent: 3,
 } as const;
 
-const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
-const display = Platform.select({ ios: 'System', android: 'sans-serif-condensed', default: 'System' });
+// Web gets deliberate system stacks (no font download): a sporty condensed face for display, a modern mono for HUD data.
+const mono = Platform.select({
+  ios: 'Menlo',
+  android: 'monospace',
+  default: 'ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", monospace',
+});
+const display = Platform.select({
+  ios: 'System',
+  android: 'sans-serif-condensed',
+  default: 'Bahnschrift, "DIN Condensed", "Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif',
+});
 
 export const typography = {
   family: { mono, display },
@@ -110,14 +147,21 @@ export const typography = {
     caption: 12,
     body: 14,
     bodyLg: 16,
+    lead: 18,
     title: 20,
+    heading: 24,
     headline: 28,
+    h1: 36,
     display: 44,
+    displayLg: 56,
     hero: 88,
+    ovr: 120,
   },
   lineHeight: {
     tight: 1.05,
+    snug: 1.2,
     normal: 1.35,
+    relaxed: 1.5,
   },
   weight: {
     regular: '400',
@@ -126,6 +170,7 @@ export const typography = {
     black: '900',
   },
   letterSpacing: {
+    display: -1.5,
     tight: -0.5,
     normal: 0,
     wide: 1.2,
@@ -151,10 +196,57 @@ export const sizes = {
   toggleWidth: 52,
   toggleHeight: 30,
   toggleKnob: 24,
+  iconLg: 32,
+  iconXl: 48,
+  avatarLg: 56,
+  medal: 32,
+  tabBarHeight: 64,
+  topBarHeight: 64,
+  tileMinWidth: 240,
+  heroCardMax: 440,
+  ovrRing: 248,
+  ovrRingStroke: 6,
+  focusOffset: 2,
+  focusWidth: 2,
+  accentRail: 3,
+  podiumTall: 112,
+  podiumMid: 88,
+  podiumLow: 72,
+} as const;
+
+/** Layout: laptop shell. Content is centred and capped; columns start at `wideBreakpoint`. */
+export const layout = {
+  contentMax: 1100,
+  contentNarrow: 640,
+  wideBreakpoint: 900,
+  columnMin: 320,
+} as const;
+
+/** Elevation encodes depth, glow encodes brand/live emphasis. CSS-like strings (RN 0.76+ `boxShadow`). */
+export const shadows = {
+  card: '0 10px 30px 0 rgba(0, 0, 0, 0.45)',
+  raised: '0 18px 44px 0 rgba(0, 0, 0, 0.55)',
+  glowAccent: '0 0 28px 0 rgba(198, 255, 0, 0.30)',
+  glowAccentSoft: '0 0 18px 0 rgba(198, 255, 0, 0.18)',
+  glowTelemetry: '0 0 24px 0 rgba(56, 225, 255, 0.28)',
+  none: '0 0 0 0 rgba(0, 0, 0, 0)',
+} as const;
+
+/** Gradient stop lists consumed by the SVG `GradientFill` helper (no extra native dependency). */
+export const gradients = {
+  card: [palette.carbon800, palette.carbon850],
+  cardAccent: [palette.limeWash, palette.carbon850],
+  cardTelemetry: [palette.cyanWash, palette.carbon850],
+  cta: [palette.lime400, palette.lime500],
+  page: [palette.obsidian900, palette.obsidian950],
+  glowLime: [palette.limeGlowStrong, palette.clear],
+  glowCyan: [palette.cyanGlowStrong, palette.clear],
 } as const;
 
 export const motion = {
-  duration: { instant: 90, fast: 160, base: 240, slow: 420, count: 900 },
+  duration: { instant: 90, fast: 160, base: 240, slow: 420, count: 900, reveal: 700, ovrCount: 1400 },
+  stagger: 70,
+  hoverLift: 2,
   pressScale: 0.96,
   spring: { damping: 18, stiffness: 220, mass: 0.8 },
 } as const;
@@ -184,6 +276,9 @@ export const tokens = {
   opacity,
   zIndex,
   shareColors,
+  layout,
+  shadows,
+  gradients,
 } as const;
 export type Tokens = typeof tokens;
 export default tokens;

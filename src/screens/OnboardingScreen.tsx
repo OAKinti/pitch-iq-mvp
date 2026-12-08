@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { HudButton, HudPanel, OptionChip, ScreenFrame, SectionLabel } from '../components';
+import { Columns, Reveal, focusRingStyle, useInteractive, useIsWide } from '../components/HudPrimitives';
+import { Icon, type IconName } from '../components/Icon';
 import { useNavigation } from '../navigation/NavigationContext';
 import { useAppState } from '../state/AppStateContext';
 import { classifyAge } from '../domain';
 import { PERSONAS } from '../services';
 import type { CoachPersona, PlayerPosition } from '../types/contracts';
-import { borders, colors, opacity, radii, sizes, spacing, typography } from '../theme/tokens';
+import { borders, colors, layout, opacity, radii, shadows, sizes, spacing, typography } from '../theme/tokens';
 
 type Step = 'age' | 'consent' | 'profile';
 
@@ -20,6 +22,60 @@ const POSITIONS: readonly { id: PlayerPosition; label: string }[] = [
 const YEAR_DIGITS = 4;
 const MONTH_DIGITS = 2;
 
+const BENEFITS: readonly { icon: IconName; title: string; body: string }[] = [
+  { icon: 'mic', title: 'A coach in your ear', body: 'Short, human cues while you drill, in the voice you pick.' },
+  { icon: 'chart', title: 'Rated like a pro', body: 'Pace, agility and ball control roll into one overall score.' },
+  { icon: 'trophy', title: 'Climb your squad', body: 'Invite friends, chase the crowns and beat your rival.' },
+];
+
+const PERSONA_SAMPLES: Record<CoachPersona, string> = {
+  captain: '“Good touch. Settle it, then go again.”',
+  drill_sergeant: '“Again. Cleaner touches. Don’t rush it.”',
+  hype: '“That’s clean! Keep that rhythm going.”',
+};
+
+const digitsOnly = (v: string, max: number): string => v.replace(/\D/g, '').slice(0, max);
+
+function PersonaCard({
+  persona,
+  selected,
+  onPress,
+}: {
+  persona: CoachPersona;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { hovered, focused, bind } = useInteractive();
+  return (
+    <Pressable
+      testID={`persona-option-${persona}`}
+      accessibilityRole="radio"
+      accessibilityLabel={PERSONAS[persona].label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.persona,
+        hovered && !selected && styles.personaHover,
+        selected && styles.personaSelected,
+        focused && focusRingStyle,
+      ]}
+      {...bind}
+    >
+      <View style={styles.personaHead}>
+        <View style={[styles.personaIcon, selected && styles.personaIconOn]}>
+          <Icon name="mic" size={sizes.iconMd} color={selected ? colors.accent : colors.textSecondary} />
+        </View>
+        <View style={styles.personaTitles}>
+          <Text style={[styles.personaName, selected && styles.personaNameOn]}>{PERSONAS[persona].label}</Text>
+          <Text style={styles.personaTag}>{PERSONAS[persona].tagline}</Text>
+        </View>
+        {selected ? <Icon name="check" size={sizes.iconMd} color={colors.accent} /> : null}
+      </View>
+      <Text style={styles.personaSample}>{PERSONA_SAMPLES[persona]}</Text>
+    </Pressable>
+  );
+}
+
 export function OnboardingScreen() {
   const app = useAppState();
   const nav = useNavigation();
@@ -27,6 +83,8 @@ export function OnboardingScreen() {
   const [year, setYear] = useState('');
   const [month, setMonth] = useState('');
   const [agreed, setAgreed] = useState(false);
+  const monthRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const wide = useIsWide();
 
   // AUTH-4: once an age bracket is persisted the age step is locked and skipped on every later launch.
   useEffect(() => {
@@ -43,6 +101,14 @@ export function OnboardingScreen() {
     setStep('consent');
   };
 
+  const onYearChange = (text: string) => {
+    const next = digitsOnly(text, YEAR_DIGITS);
+    setYear(next);
+    // Auto-advance: once all four year digits are in, jump to the month field.
+    if (next.length === YEAR_DIGITS) monthRef.current?.focus();
+  };
+  const onMonthChange = (text: string) => setMonth(digitsOnly(text, MONTH_DIGITS));
+
   const accept = () => {
     app.grantConsent('camera_skeletal_tracking');
     setStep('profile');
@@ -56,46 +122,93 @@ export function OnboardingScreen() {
     <ScreenFrame
       testID="screen-onboarding"
       kicker={`Setup · step ${stepNumber} of 3`}
-      title={step === 'age' ? 'Who is training?' : step === 'consent' ? 'Motion tracking release' : 'Pick your coach'}
+      {...(step === 'age' ? {} : { title: step === 'consent' ? 'Motion tracking release' : 'Pick your coach' })}
     >
       {step === 'age' && app.hydrated && (
-        <HudPanel title="Birth date">
-          <Text style={styles.body}>
-            Enter the birth month and year of the person who will train. We use it only to set up the right account
-            protections.
-          </Text>
-          <View style={styles.row}>
-            <View style={styles.field}>
-              <SectionLabel text="Year" />
-              <TextInput
-                testID="age-year-input"
-                accessibilityLabel="Birth year"
-                style={styles.input}
-                value={year}
-                onChangeText={setYear}
-                keyboardType="number-pad"
-                placeholder="YYYY"
-                placeholderTextColor={colors.textMuted}
-                maxLength={YEAR_DIGITS}
-              />
-            </View>
-            <View style={styles.field}>
-              <SectionLabel text="Month" />
-              <TextInput
-                testID="age-month-input"
-                accessibilityLabel="Birth month"
-                style={styles.input}
-                value={month}
-                onChangeText={setMonth}
-                keyboardType="number-pad"
-                placeholder="MM"
-                placeholderTextColor={colors.textMuted}
-                maxLength={MONTH_DIGITS}
-              />
+        <Columns style={styles.heroColumns}>
+          <View style={styles.heroCopy}>
+            <Reveal index={0}>
+              <Text accessibilityRole="header" style={[styles.heroTitle, wide && styles.heroTitleWide]}>
+                Your AI football coach.{'\n'}
+                <Text style={styles.heroTitleAccent}>Train anywhere.</Text>
+                {'\n'}Get rated like a pro.
+              </Text>
+            </Reveal>
+            <Reveal index={1}>
+              <Text style={styles.heroLead}>
+                Prop up your phone, run a drill and get a game-style player card in about two minutes.
+              </Text>
+            </Reveal>
+            <View style={wide ? styles.tilesWide : styles.tiles}>
+              {BENEFITS.map((b, i) => (
+                <Reveal key={b.title} index={i + 2} style={wide ? styles.tileCellWide : undefined}>
+                  <View testID={`benefit-${i}`} style={styles.tile}>
+                    <View style={styles.tileIcon}>
+                      <Icon name={b.icon} size={sizes.iconMd} color={colors.accent} />
+                    </View>
+                    <View style={styles.tileText}>
+                      <Text style={styles.tileTitle}>{b.title}</Text>
+                      <Text style={styles.tileBody}>{b.body}</Text>
+                    </View>
+                  </View>
+                </Reveal>
+              ))}
             </View>
           </View>
-          <HudButton testID="age-continue" label="Continue" onPress={continueAge} disabled={bracket === null} />
-        </HudPanel>
+          <Reveal index={3} style={styles.heroForm}>
+            <HudPanel title="Birth date" accent glow>
+              <Text style={styles.formTitle}>Start your rating</Text>
+              <Text style={styles.body}>
+                Enter the birth month and year of the person who will train. We use it only to set up the right
+                account protections.
+              </Text>
+              <View style={styles.row}>
+                <View style={styles.field}>
+                  <SectionLabel text="Year" />
+                  <TextInput
+                    testID="age-year-input"
+                    accessibilityLabel="Birth year"
+                    style={styles.input}
+                    value={year}
+                    onChangeText={onYearChange}
+                    onSubmitEditing={() => monthRef.current?.focus()}
+                    keyboardType="number-pad"
+                    autoComplete="off"
+                    returnKeyType="next"
+                    placeholder="YYYY"
+                    placeholderTextColor={colors.textMuted}
+                    maxLength={YEAR_DIGITS}
+                  />
+                </View>
+                <View style={styles.field}>
+                  <SectionLabel text="Month" />
+                  <TextInput
+                    ref={monthRef}
+                    testID="age-month-input"
+                    accessibilityLabel="Birth month"
+                    style={styles.input}
+                    value={month}
+                    onChangeText={onMonthChange}
+                    onSubmitEditing={continueAge}
+                    keyboardType="number-pad"
+                    autoComplete="off"
+                    returnKeyType="go"
+                    placeholder="MM"
+                    placeholderTextColor={colors.textMuted}
+                    maxLength={MONTH_DIGITS}
+                  />
+                </View>
+              </View>
+              <HudButton
+                testID="age-continue"
+                label="Continue"
+                icon="arrow"
+                onPress={continueAge}
+                disabled={bracket === null}
+              />
+            </HudPanel>
+          </Reveal>
+        </Columns>
       )}
 
       {step === 'consent' && (
@@ -149,16 +262,11 @@ export function OnboardingScreen() {
             </Text>
           ) : null}
           <SectionLabel text="Coach voice" tone="accent" />
-          <View style={styles.stack}>
+          <View style={wide ? styles.personaGridWide : styles.stack}>
             {PERSONA_ORDER.map((p) => (
-              <OptionChip
-                key={p}
-                testID={`persona-option-${p}`}
-                label={PERSONAS[p].label}
-                sublabel={PERSONAS[p].tagline}
-                selected={app.persona === p}
-                onPress={() => app.setPersona(p)}
-              />
+              <View key={p} style={wide ? styles.personaCell : undefined}>
+                <PersonaCard persona={p} selected={app.persona === p} onPress={() => app.setPersona(p)} />
+              </View>
             ))}
           </View>
           <SectionLabel text="Position" tone="accent" />
@@ -175,7 +283,7 @@ export function OnboardingScreen() {
               </View>
             ))}
           </View>
-          <HudButton testID="onboarding-finish" label="Enter the combine" onPress={finish} />
+          <HudButton testID="onboarding-finish" label="Enter the combine" icon="arrow" onPress={finish} />
         </>
       )}
     </ScreenFrame>
@@ -188,10 +296,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
   field: { flex: 1, gap: spacing.xs },
   input: {
-    minHeight: sizes.touchTarget,
+    minHeight: sizes.buttonHeight,
     borderWidth: borders.hairline,
     borderColor: colors.borderStrong,
-    borderRadius: radii.sm,
+    borderRadius: radii.md,
     backgroundColor: colors.surfaceHigh,
     color: colors.textPrimary,
     paddingHorizontal: spacing.md,
@@ -221,4 +329,106 @@ const styles = StyleSheet.create({
   stack: { gap: spacing.sm },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   half: { width: '48%' },
+  heroColumns: { alignItems: 'center', gap: spacing.xxl },
+  heroCopy: { flex: 1.25, gap: spacing.lg },
+  heroForm: { flex: 1, width: '100%', maxWidth: sizes.heroCardMax },
+  heroTitle: {
+    color: colors.textPrimary,
+    fontFamily: typography.family.display,
+    fontSize: typography.size.h1,
+    lineHeight: typography.size.h1 * typography.lineHeight.snug,
+    fontWeight: typography.weight.black,
+    letterSpacing: typography.letterSpacing.display,
+  },
+  heroTitleWide: {
+    fontSize: typography.size.displayLg,
+    lineHeight: typography.size.displayLg * typography.lineHeight.tight,
+  },
+  heroTitleAccent: { color: colors.accent },
+  heroLead: {
+    color: colors.textSecondary,
+    fontSize: typography.size.lead,
+    lineHeight: typography.size.lead * typography.lineHeight.relaxed,
+    maxWidth: layout.contentNarrow,
+  },
+  tiles: { gap: spacing.md },
+  tilesWide: { flexDirection: 'row', gap: spacing.md },
+  tileCellWide: { flex: 1 },
+  tile: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radii.lg,
+    borderWidth: borders.hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+    boxShadow: shadows.card,
+  },
+  tileIcon: {
+    width: sizes.iconXl,
+    height: sizes.iconXl,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentWash,
+    borderWidth: borders.hairline,
+    borderColor: colors.accentBorder,
+  },
+  tileText: { flex: 1, gap: spacing.xxs },
+  tileTitle: {
+    color: colors.textPrimary,
+    fontFamily: typography.family.display,
+    fontSize: typography.size.bodyLg,
+    fontWeight: typography.weight.black,
+  },
+  tileBody: {
+    color: colors.textSecondary,
+    fontSize: typography.size.body,
+    lineHeight: typography.size.body * typography.lineHeight.normal,
+  },
+  formTitle: {
+    color: colors.textPrimary,
+    fontFamily: typography.family.display,
+    fontSize: typography.size.heading,
+    fontWeight: typography.weight.black,
+    letterSpacing: typography.letterSpacing.tight,
+  },
+  persona: {
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radii.lg,
+    borderWidth: borders.hairline,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceRaised,
+    boxShadow: shadows.card,
+  },
+  personaHover: { borderColor: colors.accentBorder, backgroundColor: colors.surfaceHigh },
+  personaSelected: { borderColor: colors.accent, backgroundColor: colors.accentDim, boxShadow: shadows.glowAccentSoft },
+  personaHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  personaIcon: {
+    width: sizes.iconXl,
+    height: sizes.iconXl,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceHigh,
+  },
+  personaIconOn: { backgroundColor: colors.accentDim },
+  personaTitles: { flex: 1, gap: spacing.xxs },
+  personaName: {
+    color: colors.textPrimary,
+    fontFamily: typography.family.display,
+    fontSize: typography.size.title,
+    fontWeight: typography.weight.black,
+  },
+  personaNameOn: { color: colors.accent },
+  personaTag: { color: colors.textSecondary, fontSize: typography.size.caption },
+  personaSample: {
+    color: colors.textPrimary,
+    fontSize: typography.size.body,
+    fontStyle: 'italic',
+    lineHeight: typography.size.body * typography.lineHeight.normal,
+  },
+  personaGridWide: { flexDirection: 'row', gap: spacing.md, alignItems: 'stretch' },
+  personaCell: { flex: 1 },
 });
