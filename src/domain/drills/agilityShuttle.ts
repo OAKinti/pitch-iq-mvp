@@ -16,8 +16,12 @@ import {
   type StreamingFilter,
 } from '../filters/butterworth';
 import { cv, mean, median, meanVisibility } from './poseMath';
+import { DEFAULT_FRAMING_OPTIONS, createFramingGuard, type FramingOptions } from './framingGuard';
 
-export const DEFAULT_AGILITY_SHUTTLE_CONFIG: AgilityShuttleConfig = {
+export type AgilityShuttleOptions = AgilityShuttleConfig & FramingOptions;
+
+export const DEFAULT_AGILITY_SHUTTLE_CONFIG: AgilityShuttleOptions = {
+  ...DEFAULT_FRAMING_OPTIONS,
   legs: 6,
   calibrationFrames: 15,
   minLegSpanBodyHeights: 0.6,
@@ -195,8 +199,9 @@ function computeMetrics(
   };
 }
 
-export function createAgilityShuttleEngine(config: Partial<AgilityShuttleConfig> = {}): DrillEngine {
-  const cfg: AgilityShuttleConfig = { ...DEFAULT_AGILITY_SHUTTLE_CONFIG, ...config };
+export function createAgilityShuttleEngine(config: Partial<AgilityShuttleOptions> = {}): DrillEngine {
+  const cfg: AgilityShuttleOptions = { ...DEFAULT_AGILITY_SHUTTLE_CONFIG, ...config };
+  const guard = createFramingGuard(cfg);
   let st = fresh();
 
   const resetSignal = (): void => {
@@ -254,20 +259,20 @@ export function createAgilityShuttleEngine(config: Partial<AgilityShuttleConfig>
       const quality = meanVisibility(f, REQUIRED_JOINTS);
       if (st.phase === 'complete') return snapshot(ts, quality);
 
-      if (quality < cfg.minVisibility) {
-        if (st.phase !== 'out_of_frame' && st.phase !== 'idle') {
-          st.prev = st.phase;
-          st.phase = 'out_of_frame';
-          st.cal = [];
-          st.speedBh = 0;
-          resetSignal();
-          st.queue.push('out_of_frame');
-        }
+      const framing = guard.observe(ts, quality >= cfg.minVisibility, st.phase !== 'idle');
+      if (framing.action === 'skip') return snapshot(ts, quality);
+      if (framing.action === 'enter') {
+        st.prev = st.phase;
+        st.phase = 'out_of_frame';
+        st.cal = [];
+        st.speedBh = 0;
+        resetSignal();
+        if (framing.queueOutOfFrameCue) st.queue.push('out_of_frame');
         return snapshot(ts, quality);
       }
-      if (st.phase === 'out_of_frame') {
+      if (framing.action === 'leave') {
         st.phase = st.prev;
-        st.queue.push('back_in_frame');
+        if (framing.queueBackInFrameCue) st.queue.push('back_in_frame');
       }
 
       const x = hipCentreX(f);
@@ -308,6 +313,7 @@ export function createAgilityShuttleEngine(config: Partial<AgilityShuttleConfig>
       return st.metrics;
     },
     reset(): void {
+      guard.reset();
       st = fresh();
     },
   };

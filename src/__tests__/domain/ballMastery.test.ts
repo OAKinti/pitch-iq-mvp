@@ -95,7 +95,7 @@ describe('ball mastery engine', () => {
     const engine = createBallMasteryEngine();
     const stream = createMockPoseStream({
       scenario: 'ball_mastery',
-      outOfFrameWindowMs: [8000, 9000],
+      outOfFrameWindowMs: [8000, 9600],
     });
     const { snapshots, cues } = drive(engine, stream);
     const oof = snapshots.findIndex((s) => s.phase === 'out_of_frame');
@@ -117,7 +117,7 @@ describe('ball mastery engine', () => {
     const engine = createBallMasteryEngine();
     const stream = createMockPoseStream({
       scenario: 'ball_mastery',
-      outOfFrameWindowMs: [150, 300],
+      outOfFrameWindowMs: [150, 1500],
     });
     const { snapshots, cues } = drive(engine, stream);
     const oof = snapshots.findIndex((s) => s.phase === 'out_of_frame');

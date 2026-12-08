@@ -109,7 +109,7 @@ describe('agility shuttle engine', () => {
     const engine = createAgilityShuttleEngine();
     const stream = createMockPoseStream({
       scenario: 'agility_shuttle',
-      outOfFrameWindowMs: [2500, 3000],
+      outOfFrameWindowMs: [2500, 3800],
     });
     const { snapshots, cues } = drive(engine, stream, 1500);
     const oof = snapshots.findIndex((s) => s.phase === 'out_of_frame');
@@ -128,7 +128,7 @@ describe('agility shuttle engine', () => {
     expect(a.snapshots[0]!.phase).toBe('idle');
 
     const mid = createAgilityShuttleEngine();
-    const b = drive(mid, createMockPoseStream({ scenario: 'idle', outOfFrameWindowMs: [150, 300] }), 60);
+    const b = drive(mid, createMockPoseStream({ scenario: 'idle', outOfFrameWindowMs: [150, 1500] }), 120);
     const oof = b.snapshots.findIndex((s) => s.phase === 'out_of_frame');
     expect(b.snapshots[oof - 1]!.phase).toBe('calibrating');
     expect(count(b.cues, 'ready_go')).toBe(1);

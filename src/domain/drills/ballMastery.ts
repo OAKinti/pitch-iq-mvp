@@ -12,8 +12,12 @@ import {
 } from '../../types/contracts';
 import { createStreamingLowpass, type StreamingFilter } from '../filters/butterworth';
 import { cv, median, meanVisibility, std } from './poseMath';
+import { DEFAULT_FRAMING_OPTIONS, createFramingGuard, type FramingOptions } from './framingGuard';
 
-export const DEFAULT_BALL_MASTERY_CONFIG: BallMasteryConfig = {
+export type BallMasteryOptions = BallMasteryConfig & FramingOptions;
+
+export const DEFAULT_BALL_MASTERY_CONFIG: BallMasteryOptions = {
+  ...DEFAULT_FRAMING_OPTIONS,
   durationMs: 30_000,
   calibrationFrames: 15,
   liftThreshold: 0.08,
@@ -107,8 +111,9 @@ function calibrationSample(f: PoseFrame): CalibrationSample {
   };
 }
 
-export function createBallMasteryEngine(config: Partial<BallMasteryConfig> = {}): DrillEngine {
-  const cfg: BallMasteryConfig = { ...DEFAULT_BALL_MASTERY_CONFIG, ...config };
+export function createBallMasteryEngine(config: Partial<BallMasteryOptions> = {}): DrillEngine {
+  const cfg: BallMasteryOptions = { ...DEFAULT_BALL_MASTERY_CONFIG, ...config };
+  const guard = createFramingGuard(cfg);
   let st = fresh();
 
   const resetFeet = (): void => {
@@ -210,19 +215,19 @@ export function createBallMasteryEngine(config: Partial<BallMasteryConfig> = {})
         return snapshot(ts, quality);
       }
 
-      if (quality < cfg.minVisibility) {
-        if (st.phase !== 'out_of_frame' && st.phase !== 'idle') {
-          st.prev = st.phase;
-          st.phase = 'out_of_frame';
-          st.cal = [];
-          resetFeet();
-          st.queue.push('out_of_frame');
-        }
+      const framing = guard.observe(ts, quality >= cfg.minVisibility, st.phase !== 'idle');
+      if (framing.action === 'skip') return snapshot(ts, quality);
+      if (framing.action === 'enter') {
+        st.prev = st.phase;
+        st.phase = 'out_of_frame';
+        st.cal = [];
+        resetFeet();
+        if (framing.queueOutOfFrameCue) st.queue.push('out_of_frame');
         return snapshot(ts, quality);
       }
-      if (st.phase === 'out_of_frame') {
+      if (framing.action === 'leave') {
         st.phase = st.prev;
-        st.queue.push('back_in_frame');
+        if (framing.queueBackInFrameCue) st.queue.push('back_in_frame');
       }
 
       if (st.phase === 'idle' || st.phase === 'calibrating') {
@@ -250,6 +255,7 @@ export function createBallMasteryEngine(config: Partial<BallMasteryConfig> = {})
       return st.metrics;
     },
     reset(): void {
+      guard.reset();
       st = fresh();
     },
   };
