@@ -94,8 +94,11 @@ describe('cuePlayer', () => {
   it('second play stops the first; stopAll stops current', async () => {
     const { cp, made } = setup();
     await cp.prepare('captain');
+    jest.useFakeTimers();
     cp.play('ready_go');
+    jest.advanceTimersByTime(3000); // the first clip has finished; spacing rules allow the next cue
     cp.play('halfway');
+    jest.useRealTimers();
     const a = made[0]!.p;
     const b = made[1]!.p;
     expect(a.calls.slice(-2)).toEqual(['pause', 'seek0']);
@@ -197,5 +200,113 @@ describe('cuePlayer', () => {
     expect(audio.setAudioModeAsync).toHaveBeenCalled();
     expect(audio.createAudioPlayer).toHaveBeenCalledWith(1);
     expect(cp.play('ready_go')).toBe(true);
+  });
+
+  describe('priorities and spacing', () => {
+    const textOf = (id: string) => `cue ${id} ${'x'.repeat(40)}`; // ~2.6 s estimated
+    const mk = async () => {
+      const made: ReturnType<typeof mkPlayer>[] = [];
+      const deps: CuePlayerDeps = {
+        createPlayer: () => {
+          const p = mkPlayer();
+          made.push(p);
+          return p;
+        },
+        setAudioMode: () => Promise.resolve(),
+      };
+      const src: CueSourceMap = {
+        captain: { ready_go: 1, out_of_frame: 2, halfway: 3, pace_up: 4, drill_complete: 5 },
+        drill_sergeant: {},
+        hype: {},
+      };
+      const cp = createCuePlayer({ sources: src, deps, cueText: textOf });
+      await cp.prepare('captain');
+      made.forEach((p) => (p.play as jest.Mock).mockClear());
+      return { cp, made };
+    };
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('drops a normal cue that arrives mid-sentence', async () => {
+      const { cp, made } = await mk();
+      expect(cp.play('halfway')).toBe(true);
+      jest.advanceTimersByTime(500);
+      expect(cp.play('pace_up')).toBe(false);
+      expect(made[3]!.play).not.toHaveBeenCalled();
+    });
+
+    it('enforces 2.5 s between normal cues and 8 s for the same cue', async () => {
+      const { cp } = await mk();
+      expect(cp.play('halfway')).toBe(true);
+      jest.advanceTimersByTime(2400); // clip over (est. ~2.6 s? no: still busy) -> dropped either way
+      expect(cp.play('pace_up')).toBe(false);
+      jest.advanceTimersByTime(1000);
+      expect(cp.play('pace_up')).toBe(true);
+      jest.advanceTimersByTime(3000);
+      expect(cp.play('halfway')).toBe(false); // same cue < 8 s after its last play
+      jest.advanceTimersByTime(6000);
+      expect(cp.play('halfway')).toBe(true);
+    });
+
+    it('a critical cue preempts a normal cue immediately', async () => {
+      const { cp, made } = await mk();
+      cp.play('halfway');
+      expect(cp.play('out_of_frame')).toBe(true);
+      expect(made[2]!.pause).toHaveBeenCalled();
+      expect(made[1]!.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('a critical cue waits for a critical clip, capped at 1.5 s', async () => {
+      const { cp, made } = await mk();
+      cp.play('ready_go');
+      expect(cp.play('out_of_frame')).toBe(true); // queued
+      expect(made[1]!.play).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1499);
+      expect(made[1]!.play).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(2);
+      expect(made[1]!.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('a newer waiting critical cue replaces the older one; normal cues are dropped while waiting', async () => {
+      const { cp, made } = await mk();
+      cp.play('ready_go');
+      cp.play('out_of_frame');
+      cp.play('drill_complete');
+      expect(cp.play('halfway')).toBe(false);
+      jest.advanceTimersByTime(1600);
+      expect(made[1]!.play).not.toHaveBeenCalled();
+      expect(made[4]!.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('stopAll cancels a waiting critical cue and clears the spacing state', async () => {
+      const { cp, made } = await mk();
+      cp.play('ready_go');
+      cp.play('out_of_frame');
+      cp.stopAll();
+      jest.advanceTimersByTime(2000);
+      expect(made[1]!.play).not.toHaveBeenCalled();
+      expect(cp.play('halfway')).toBe(true);
+    });
+
+    it('speech-fallback cues also occupy the channel; a throwing cueText still estimates', async () => {
+      const deps: CuePlayerDeps = { createPlayer: () => mkPlayer(), setAudioMode: () => Promise.resolve() };
+      const speech = { say: jest.fn(() => true), stop: jest.fn() };
+      let boom = false;
+      const cp = createCuePlayer({
+        sources: { captain: {}, drill_sergeant: {}, hype: {} },
+        deps,
+        speech,
+        cueText: () => {
+          if (boom) throw new Error('x');
+          return 'short';
+        },
+      });
+      await cp.prepare('captain');
+      expect(cp.play('halfway')).toBe(true);
+      expect(cp.play('pace_up')).toBe(false);
+      jest.advanceTimersByTime(3000);
+      boom = true;
+      expect(cp.play('pace_up')).toBe(false); // say() path: cueText throws -> not played
+    });
   });
 });

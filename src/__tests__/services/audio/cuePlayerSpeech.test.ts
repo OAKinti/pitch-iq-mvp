@@ -53,9 +53,14 @@ describe('createCuePlayer speech fallback', () => {
     expect(player.play('ready_go')).toBe(true); // clip starts -> speech stopped first
     expect(speech.stop).toHaveBeenCalledTimes(1);
 
-    expect(player.play('halfway')).toBe(true); // no clip -> spoken, active clip paused
+    // 'halfway' is a normal cue: it would be dropped mid-clip, so use a critical one to prove the channels never overlap
+    jest.useFakeTimers();
+    expect(player.play('out_of_frame')).toBe(true); // critical: waits for the clip (max 1.5 s) then speaks
+    expect(speech.say).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1500);
+    jest.useRealTimers();
     expect(clip.pause).toHaveBeenCalledTimes(1);
-    expect(speech.say).toHaveBeenCalledWith('Cue: halfway', 'captain');
+    expect(speech.say).toHaveBeenCalledWith('Cue: out_of_frame', 'captain');
   });
 
   it('uses speech fallback when no cached clip exists and returns its result', async () => {

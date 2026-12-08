@@ -10,6 +10,13 @@ const VOICE_ENV: Record<CoachPersona, string> = {
   hype: 'ELEVENLABS_VOICE_HYPE',
 };
 
+const VOICE_SETTINGS = {
+  stability: 0.4,
+  similarity_boost: 0.75,
+  style: 0.3,
+  use_speaker_boost: true,
+} as const;
+
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const dry = args.includes('--dry-run');
@@ -47,7 +54,12 @@ async function main(): Promise<number> {
       {
         method: 'POST',
         headers: { 'xi-api-key': apiKey, 'content-type': 'application/json', accept: 'audio/mpeg' },
-        body: JSON.stringify({ text: c.text, model_id: 'eleven_flash_v2_5' }),
+        body: JSON.stringify({
+          text: c.text,
+          model_id: 'eleven_flash_v2_5',
+          // Natural, conversational read: lower stability = more expressive variation between clips.
+          voice_settings: VOICE_SETTINGS,
+        }),
       },
     );
     if (!res.ok) {
