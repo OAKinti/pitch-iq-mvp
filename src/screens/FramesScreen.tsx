@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { HudButton, HudPanel, NavBackButton, ScreenFrame, SectionLabel } from '../components';
+import { FrameViewer3D } from '../components/FrameViewer3D';
 import { borders, colors, radii, sizes, spacing, typography } from '../theme/tokens';
 
 export const FRAMES_WAITLIST_KEY = 'pitchiq.framesWaitlist';
@@ -52,9 +53,16 @@ export function characterLine(v: FrameVariant): string {
   return `${v.rim} · ${v.base}-base · ${POD_LABEL[v.pod]}`;
 }
 
+const PRODUCT_NAME = 'FieldVZN Shield';
+export const DISPLAY_DISCLAIMER = 'Unvalidated display prototype — not eye protection';
+const SPEC_CHIPS = ['106° side view', 'Hinged arms', 'Strap-back band', 'Rev 0.5 display prototype'] as const;
+const WIDE_BREAKPOINT = 900;
+const MAX_CONTENT_WIDTH = 1100;
+
 export function FramesScreen() {
   const { width } = useWindowDimensions();
-  const pageWidth = width - spacing.gutter * 2;
+  const contentWidth = Math.min(width, MAX_CONTENT_WIDTH) - spacing.gutter * 2;
+  const pageWidth = width >= WIDE_BREAKPOINT ? (contentWidth - spacing.xl) / 2 : contentWidth;
   const [index, setIndex] = useState(0);
   const [joined, setJoined] = useState<string | null>(null);
 
@@ -79,11 +87,36 @@ export function FramesScreen() {
     setJoined(selected.name);
   }, [selected]);
 
+  const wide = width >= WIDE_BREAKPOINT;
+
   return (
     <ScreenFrame testID="screen-frames" kicker="Gear up" title="PitchIQ Frames">
       <NavBackButton />
 
-      <View>
+      <View style={[styles.layout, wide && styles.layoutWide]}>
+        <View style={[styles.col, wide && styles.colWide]}>
+          <FrameViewer3D fallbackImage={VARIANTS[0]!.image} label={PRODUCT_NAME} testID="frame-viewer" />
+        </View>
+
+        <View style={[styles.col, wide && styles.colWide]}>
+          <View style={styles.heading}>
+            <Text testID="frames-product-name" style={styles.product}>
+              {PRODUCT_NAME}
+            </Text>
+            <Text testID="frames-pitch" style={styles.pitch}>
+              Sport-fit eyewear with a smart-ready strap, built around how you play.
+            </Text>
+            <View style={styles.specs}>
+              {SPEC_CHIPS.map((s) => (
+                <View key={s} style={styles.spec}>
+                  <Text style={styles.specText}>{s}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.disclaimer}>{DISPLAY_DISCLAIMER}</Text>
+          </View>
+
+          <View>
         <ScrollView
           testID="frames-gallery"
           horizontal
@@ -107,6 +140,8 @@ export function FramesScreen() {
           ))}
         </View>
       </View>
+        </View>
+      </View>
 
       <HudPanel title="Rx insert">
         <Text style={styles.body}>Your prescription clips in behind the shield.</Text>
@@ -114,7 +149,7 @@ export function FramesScreen() {
       <HudPanel title="Strap fit">
         <Text style={styles.body}>Stays on through sprints and headers.</Text>
       </HudPanel>
-      <HudPanel title="Sensor pod" accent>
+      <HudPanel title="Sensor pod — Concept preview" accent>
         <Text style={styles.body}>Header count + impact metrics.</Text>
         <SectionLabel text="Coming 2027 · not live yet" tone="warning" />
       </HudPanel>
@@ -132,11 +167,48 @@ export function FramesScreen() {
       <Text testID="frames-footnote" style={styles.footnote}>
         Concept prototype. Not certified eye protection.
       </Text>
+      <Text testID="frames-disclaimer" style={styles.footnote}>
+        {DISPLAY_DISCLAIMER}
+      </Text>
     </ScreenFrame>
   );
 }
 
 const styles = StyleSheet.create({
+  layout: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', gap: spacing.xl },
+  layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  col: { gap: spacing.lg },
+  colWide: { flex: 1 },
+  heading: { gap: spacing.sm },
+  product: {
+    color: colors.textPrimary,
+    fontFamily: typography.family.display,
+    fontSize: typography.size.display,
+    fontWeight: typography.weight.black,
+    letterSpacing: typography.letterSpacing.tight,
+  },
+  pitch: { color: colors.textSecondary, fontSize: typography.size.bodyLg, lineHeight: typography.size.title },
+  specs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  spec: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.pill,
+    borderWidth: borders.hairline,
+    borderColor: colors.telemetryDim,
+    backgroundColor: colors.surfaceRaised,
+  },
+  specText: {
+    color: colors.telemetry,
+    fontFamily: typography.family.mono,
+    fontSize: typography.size.caption,
+    letterSpacing: typography.letterSpacing.wide,
+  },
+  disclaimer: {
+    color: colors.warning,
+    fontFamily: typography.family.mono,
+    fontSize: typography.size.caption,
+    letterSpacing: typography.letterSpacing.wide,
+  },
   card: {
     alignItems: 'center',
     gap: spacing.sm,
