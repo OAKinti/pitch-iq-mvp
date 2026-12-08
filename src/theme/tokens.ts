@@ -307,7 +307,7 @@ export const drillfxTokens = {
   ringStroke: 7,
   flameSize: 36,
   coachAvatar: 64,
-  coachGlyph: 40,
+  coachGlyph: 48,
   bubbleTail: 12,
   stepSegmentHeight: 6,
   stepDot: 8,

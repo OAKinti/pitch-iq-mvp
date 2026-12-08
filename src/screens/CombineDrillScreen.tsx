@@ -398,6 +398,16 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
           </View>
         </View>
 
+        {showToday ? (
+          <TodayStrip
+            streak={progress.streakDays}
+            earned={progress.today.earned}
+            goal={progress.today.goal}
+            progress={progress.today.progress}
+            met={progress.today.met}
+          />
+        ) : null}
+
         <View style={styles.wrapRow}>
           {DRILLS.map((d) => (
             <View key={d.id} style={styles.half}>
@@ -453,16 +463,6 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
           running={running}
           complete={metricsDone}
         />
-
-        {showToday ? (
-          <TodayStrip
-            streak={progress.streakDays}
-            earned={progress.today.earned}
-            goal={progress.today.goal}
-            progress={progress.today.progress}
-            met={progress.today.met}
-          />
-        ) : null}
 
         <View style={[styles.columns, wide && styles.columnsWide]}>
           <View style={[styles.stageCol, wide && styles.stageColWide]}>

@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Reveal } from '../HudPrimitives';
-import { borders, colors, drillfxTokens as fx, radii, shadows, spacing, typography } from '../../theme/tokens';
+import { borders, colors, drillfxTokens as fx, layout, radii, shadows, spacing, typography } from '../../theme/tokens';
 
 /**
  * Original coach character: a friendly ball with eyes, a smile and a whistle on a lanyard. Drawn with
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     borderColor: colors.accentBorder,
     boxShadow: shadows.glowAccentSoft,
   },
-  bubbleWrap: { flexShrink: 1, flexGrow: 1, justifyContent: 'center' },
+  bubbleWrap: { flexShrink: 1, maxWidth: layout.contentNarrow, justifyContent: 'center' },
   bubble: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
