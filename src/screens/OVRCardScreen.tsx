@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, G } from 'react-native-svg';
@@ -152,11 +152,13 @@ export function OVRCardScreen() {
 
   // Post-drill celebration: only for a result that just finished, once per mount, until "Continue".
   const latest = results.length > 0 ? results[results.length - 1] : undefined;
-  const [celebratedId] = useState<string | null>(() =>
-    latest && isFreshResult(latest, now()) ? latest.id : null,
-  );
-  const [celebrationDone, setCelebrationDone] = useState(false);
-  const celebrating = Boolean(latest && celebratedId === latest.id && !celebrationDone);
+  // Latched on first sight of a fresh result so the 15-minute window expiring mid-view cannot collapse it.
+  const celebratedId = useRef<string | null>(null);
+  if (latest && celebratedId.current === null && isFreshResult(latest, now())) {
+    celebratedId.current = latest.id;
+  }
+  const [celebrationDone, setCelebrationDone] = useState<string | null>(null);
+  const celebrating = Boolean(latest && celebratedId.current === latest.id && celebrationDone !== latest.id);
 
   // Coach voice: speak once when a debrief is on the card; always stop on leave.
   useEffect(() => {
@@ -346,7 +348,7 @@ export function OVRCardScreen() {
           latest={latest}
           results={results}
           now={now()}
-          onContinue={() => setCelebrationDone(true)}
+          onContinue={() => setCelebrationDone(latest.id)}
         />
       ) : null}
       <View style={wide ? styles.rowWide : styles.stack}>

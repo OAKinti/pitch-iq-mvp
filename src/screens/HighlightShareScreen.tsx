@@ -5,7 +5,7 @@ import { GradientFill } from '../components/GradientFill';
 import { Icon } from '../components/Icon';
 import { useNavigation } from '../navigation/NavigationContext';
 import { useAppState } from '../state/AppStateContext';
-import { selectPeakStreakWindow } from '../domain';
+import { selectPeakStreakWindow, summarizeProgress } from '../domain';
 import type { Badge, DrillResult, HighlightWindow, OvrResult, PlayerPosition } from '../types/contracts';
 import { borders, colors, radii, shadows, shareColors, sizes, spacing, typography } from '../theme/tokens';
 
@@ -42,7 +42,7 @@ function windowFor(result: DrillResult): HighlightWindow {
 const seconds = (ms: number): string => (ms / MS_PER_SECOND).toFixed(1);
 
 export function HighlightShareScreen() {
-  const { results, ovr, badges, ageBracket, position } = useAppState();
+  const { results, ovr, badges, ageBracket, position, now } = useAppState();
   const nav = useNavigation();
   const wide = useIsWide();
   const [shared, setShared] = useState(false);
@@ -55,6 +55,7 @@ export function HighlightShareScreen() {
     };
   }, []);
 
+  const progress = useMemo(() => summarizeProgress(results, now()), [results, now]);
   const latest = results.length > 0 ? results[results.length - 1] : undefined;
   const locked = ageBracket === null || ageBracket === 'under_13';
   const window = useMemo(() => (latest ? windowFor(latest) : null), [latest]);
@@ -85,6 +86,12 @@ export function HighlightShareScreen() {
           <Pill label="What your friends see" tone="telemetry" icon="share" />
         </View>
       </View>
+      {results.length > 0 ? (
+        <View testID="share-progress-chip" style={styles.chipRow}>
+          <Pill label={`Lv ${progress.level.level} · ${progress.level.title}`} tone="accent" icon="trophy" />
+          {progress.streakDays > 0 ? <Pill label={`${progress.streakDays}-day streak`} tone="telemetry" icon="train" /> : null}
+        </View>
+      ) : null}
     </HudPanel>
   ) : (
     <HudPanel>
@@ -198,6 +205,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   stageSticker: { width: '100%', alignItems: 'center', marginBottom: spacing.xl },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   stageTag: { position: 'absolute', top: spacing.md, left: spacing.md },
   emptyIcon: {
     width: sizes.avatarLg,
