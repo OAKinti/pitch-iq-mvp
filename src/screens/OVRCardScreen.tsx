@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, G } from 'react-native-svg';
@@ -13,6 +13,8 @@ import {
 import { GradientFill } from '../components/GradientFill';
 import { Icon } from '../components/Icon';
 import { Avatar, Pill, Reveal, useIsWide } from '../components/HudPrimitives';
+import { PostDrillCelebration } from '../components/feed/PostDrillCelebration';
+import { isFreshResult } from '../components/feed/feedCopy';
 import { useNavigation } from '../navigation/NavigationContext';
 import { createDebriefVoice } from '../services/audio/debriefVoice';
 import { useAppState } from '../state/AppStateContext';
@@ -143,10 +145,20 @@ function OvrDial({ value, band, position }: { value: number; band: string; posit
 }
 
 export function OVRCardScreen() {
-  const { ovr, badges, archetypes, debrief, persona } = useAppState();
+  const { ovr, badges, archetypes, debrief, persona, results, now } = useAppState();
   const nav = useNavigation();
   const wide = useIsWide();
   const voice = useMemo(() => createDebriefVoice(), []);
+
+  // Post-drill celebration: only for a result that just finished, once per mount, until "Continue".
+  const latest = results.length > 0 ? results[results.length - 1] : undefined;
+  // Latched on first sight of a fresh result so the 15-minute window expiring mid-view cannot collapse it.
+  const celebratedId = useRef<string | null>(null);
+  if (latest && celebratedId.current === null && isFreshResult(latest, now())) {
+    celebratedId.current = latest.id;
+  }
+  const [celebrationDone, setCelebrationDone] = useState<string | null>(null);
+  const celebrating = Boolean(latest && celebratedId.current === latest.id && celebrationDone !== latest.id);
 
   // Coach voice: speak once when a debrief is on the card; always stop on leave.
   useEffect(() => {
@@ -331,6 +343,14 @@ export function OVRCardScreen() {
       }
     >
       <NavBackButton />
+      {celebrating && latest ? (
+        <PostDrillCelebration
+          latest={latest}
+          results={results}
+          now={now()}
+          onContinue={() => setCelebrationDone(latest.id)}
+        />
+      ) : null}
       <View style={wide ? styles.rowWide : styles.stack}>
         <Reveal index={0} style={wide ? styles.leftCol : undefined}>
           {card}
