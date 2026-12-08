@@ -6,6 +6,8 @@ export interface Navigation {
   navigate: (route: RouteName) => void;
   replace: (route: RouteName) => void;
   goBack: () => void;
+  /** Tab switch: replaces the whole stack with `route`. Optional so older Navigation mocks still type-check. */
+  reset?: (route: RouteName) => void;
   canGoBack: boolean;
 }
 

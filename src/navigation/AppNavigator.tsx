@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Linking } from 'react-native';
 import { useAppState } from '../state/AppStateContext';
 import { parseInviteUrl } from '../services/invites/inviteLink';
+import { View, StyleSheet } from 'react-native';
+import { AppTabs } from './AppTabs';
+import { ShellContext } from './ShellContext';
+import { useIsWide } from '../components/HudPrimitives';
+import { colors } from '../theme/tokens';
 import { NavigationContext, type Navigation, type RouteName } from './NavigationContext';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { CombineDrillScreen } from '../screens/CombineDrillScreen';
@@ -31,6 +36,7 @@ export function AppNavigator({ initialRoute = 'Onboarding' }: { initialRoute?: R
     (route: RouteName) => setStack((s) => [...s.slice(0, -1), route]),
     [],
   );
+  const reset = useCallback((route: RouteName) => setStack([route]), []);
   const goBack = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
 
   useEffect(() => {
@@ -72,15 +78,31 @@ export function AppNavigator({ initialRoute = 'Onboarding' }: { initialRoute?: R
   }, [noticeSeq]);
 
   const nav = useMemo<Navigation>(
-    () => ({ navigate, replace, goBack, canGoBack }),
-    [navigate, replace, goBack, canGoBack],
+    () => ({ navigate, replace, goBack, canGoBack, reset }),
+    [navigate, replace, goBack, canGoBack, reset],
   );
 
   const route = stack[stack.length - 1] ?? initialRoute;
   const Screen = SCREENS[route];
+  const wide = useIsWide();
+  const showTabs = onboarded && route !== 'Onboarding';
+  const shell = useMemo(() => ({ bottomChrome: showTabs && !wide }), [showTabs, wide]);
   return (
     <NavigationContext.Provider value={nav}>
-      <Screen key={route} />
+      <ShellContext.Provider value={shell}>
+        <View style={styles.shell}>
+          {showTabs && wide ? <AppTabs route={route} onSelect={(r) => r !== route && reset(r)} /> : null}
+          <View style={styles.screen}>
+            <Screen key={route} />
+          </View>
+          {showTabs && !wide ? <AppTabs route={route} onSelect={(r) => r !== route && reset(r)} /> : null}
+        </View>
+      </ShellContext.Provider>
     </NavigationContext.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  shell: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1 },
+});
