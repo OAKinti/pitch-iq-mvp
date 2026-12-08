@@ -1,4 +1,9 @@
-import { SKELETON_BONES, projectSkeleton } from '../../domain/pose/skeleton';
+import {
+  SKELETON_BONES,
+  computeFit,
+  createFrameSmoother,
+  projectSkeleton,
+} from '../../domain/pose/skeleton';
 import type { Landmark, PoseFrame } from '../../types/contracts';
 
 function frame(over: Partial<PoseFrame> = {}, fill: Partial<Landmark> = {}): PoseFrame {
@@ -100,5 +105,106 @@ describe('projectSkeleton', () => {
     expect(
       projectSkeleton(frame({ imageHeight: 0 }), { width: 100, height: 100 }).joints,
     ).toHaveLength(0);
+  });
+});
+
+function at(lmX: number, lmY: number, over: Partial<PoseFrame>): PoseFrame {
+  const f = frame(over);
+  const lm = [...f.landmarks];
+  lm[11] = { x: lmX, y: lmY, z: 0, visibility: 1 };
+  return { ...f, landmarks: lm };
+}
+const j11 = (f: PoseFrame, view: { width: number; height: number }, o = {}) =>
+  projectSkeleton(f, view, o).joints.find((j) => j.index === 11);
+
+describe('computeFit / cover transform', () => {
+  it('16:9 video in a 4:3 box: crops the sides', () => {
+    const t = computeFit({ width: 1280, height: 720 }, { width: 400, height: 300 }, 'cover');
+    expect(t?.scale).toBeCloseTo(300 / 720);
+    expect(t?.offsetY).toBeCloseTo(0);
+    expect(t?.offsetX).toBeCloseTo((400 - 1280 * (300 / 720)) / 2); // about -66.7
+    const f = at(0.5, 0.5, { imageWidth: 1280, imageHeight: 720 });
+    const p = j11(f, { width: 400, height: 300 });
+    expect(p?.x).toBeCloseTo(200);
+    expect(p?.y).toBeCloseTo(150);
+    // left edge of the video lies outside the box
+    expect(j11(at(0, 0, { imageWidth: 1280, imageHeight: 720 }), { width: 400, height: 300 })?.x).toBeLessThan(0);
+  });
+
+  it('4:3 video in a 9:16 box: crops the sides heavily', () => {
+    const t = computeFit({ width: 640, height: 480 }, { width: 360, height: 640 }, 'cover');
+    expect(t?.scale).toBeCloseTo(640 / 480);
+    expect(t?.offsetX).toBeCloseTo((360 - 640 * (640 / 480)) / 2);
+    const p = j11(at(0.75, 0.25, { imageWidth: 640, imageHeight: 480 }), { width: 360, height: 640 });
+    expect(p?.x).toBeCloseTo(0.75 * 640 * (640 / 480) + (360 - 640 * (640 / 480)) / 2);
+    expect(p?.y).toBeCloseTo(0.25 * 640);
+  });
+
+  it('mirrored front camera flips about the box centre under cover crop', () => {
+    const view = { width: 360, height: 640 };
+    const f = at(0.3, 0.5, { imageWidth: 640, imageHeight: 480 });
+    const plain = j11(f, view)?.x ?? NaN;
+    const mir = j11(f, view, { mirrored: true })?.x ?? NaN;
+    expect(plain + mir).toBeCloseTo(view.width); // symmetric around the centre
+  });
+
+  it('contain letterboxes instead of cropping', () => {
+    const t = computeFit({ width: 640, height: 480 }, { width: 800, height: 800 }, 'contain');
+    expect(t?.scale).toBeCloseTo(1.25);
+    expect(t?.offsetX).toBeCloseTo(0);
+    expect(t?.offsetY).toBeCloseTo(100);
+    const p = j11(at(0, 0, { imageWidth: 640, imageHeight: 480 }), { width: 800, height: 800 }, { fit: 'contain' });
+    expect(p).toMatchObject({ x: 0, y: 100 });
+  });
+
+  it('defaults to cover and rejects degenerate sizes', () => {
+    expect(computeFit({ width: 10, height: 10 }, { width: 20, height: 10 })?.scale).toBe(2);
+    expect(computeFit({ width: 0, height: 10 }, { width: 20, height: 10 })).toBeNull();
+    expect(computeFit({ width: 10, height: 10 }, { width: 0, height: 10 })).toBeNull();
+  });
+});
+
+describe('createFrameSmoother (One-Euro)', () => {
+  const moving = (x: number, ts: number) => at(x, 0.5, { timestampMs: ts });
+
+  it('passes the first frame through and keeps shape/visibility', () => {
+    const s = createFrameSmoother();
+    const f = moving(0.4, 0);
+    expect(s(f)).toBe(f);
+    const out = s(moving(0.5, 50));
+    expect(out.landmarks).toHaveLength(33);
+    expect(out.landmarks[11]?.visibility).toBe(1);
+    expect(out.imageWidth).toBe(f.imageWidth);
+  });
+
+  it('damps jitter on a still joint', () => {
+    const s = createFrameSmoother();
+    s(moving(0.5, 0));
+    const out = s(moving(0.51, 50));
+    expect(out.landmarks[11]?.x).toBeGreaterThan(0.5);
+    expect(out.landmarks[11]?.x).toBeLessThan(0.51);
+  });
+
+  it('tracks fast motion with under one frame of lag', () => {
+    const s = createFrameSmoother();
+    let x = 0.2;
+    let out = s(moving(x, 0));
+    // 3 units/s sweep at 20 fps, long enough for the speed estimate to converge
+    for (let i = 1; i <= 12; i++) {
+      x += 0.15;
+      out = s(moving(x, i * 50));
+    }
+    const lag = x - (out.landmarks[11]?.x ?? 0);
+    expect(lag).toBeLessThan(0.15); // less than one frame of travel
+  });
+
+  it('restarts on a long gap or a backwards clock', () => {
+    const s = createFrameSmoother();
+    s(moving(0.1, 0));
+    s(moving(0.2, 50));
+    const gap = moving(0.9, 2000);
+    expect(s(gap)).toBe(gap);
+    const back = moving(0.3, 100);
+    expect(s(back)).toBe(back);
   });
 });

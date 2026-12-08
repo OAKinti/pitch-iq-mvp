@@ -6,7 +6,7 @@ import { startWebPoseSession, type VideoLike } from './webPoseBinding.web';
 
 /**
  * Web live camera: a muted, inline <video> fed by getUserMedia, with pose landmarks pushed into the
- * provider. Frames never leave the browser. Cover-fit matches projectSkeleton; the front camera is
+ * provider. Frames never leave the browser. Cover-fit (centred) matches projectSkeleton's default fit via the frame's videoWidth/Height; the front camera is
  * mirrored with CSS (the overlay mirrors its x the same way).
  */
 export function MediapipePoseView({
@@ -56,6 +56,7 @@ export function MediapipePoseView({
           width: '100%',
           height: '100%',
           objectFit: 'cover',
+          objectPosition: 'center center',
           transform: facing === 'front' ? 'scaleX(-1)' : 'none',
           backgroundColor: colors.surface,
         },

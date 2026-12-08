@@ -53,25 +53,51 @@ export interface ProjectedSkeleton {
 
 const EMPTY: ProjectedSkeleton = { joints: [], bones: [] };
 
+export type FitMode = 'cover' | 'contain';
+export interface FitTransform {
+  readonly scale: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
+}
+
 /**
- * Projects normalized landmarks into view pixels using cover fit (the camera preview crops
- * to fill). Only joints 11-32 with visibility >= minVisibility are emitted. Pure.
+ * Scale + offsets that map source pixels (the camera/video frame) into the view box, exactly like
+ * CSS `object-fit` / `contentFit`: `cover` fills and crops, `contain` letterboxes. Pure.
+ */
+export function computeFit(
+  src: { width: number; height: number },
+  view: { width: number; height: number },
+  fit: FitMode = 'cover',
+): FitTransform | null {
+  if (!(src.width > 0) || !(src.height > 0) || !(view.width > 0) || !(view.height > 0)) return null;
+  const sx = view.width / src.width;
+  const sy = view.height / src.height;
+  const scale = fit === 'cover' ? Math.max(sx, sy) : Math.min(sx, sy);
+  return {
+    scale,
+    offsetX: (view.width - src.width * scale) / 2,
+    offsetY: (view.height - src.height * scale) / 2,
+  };
+}
+
+/**
+ * Projects normalized landmarks into view pixels using the same fit as the video underneath
+ * (`cover` for the live camera, `contain` for letterboxed film). Only joints 11-32 with visibility >= minVisibility are emitted. Pure.
  */
 export function projectSkeleton(
   frame: PoseFrame,
   view: { width: number; height: number },
-  opts: { minVisibility?: number; mirrored?: boolean } = {},
+  opts: { minVisibility?: number; mirrored?: boolean; fit?: FitMode } = {},
 ): ProjectedSkeleton {
-  const { width: vw, height: vh } = view;
   const iw = frame.imageWidth;
   const ih = frame.imageHeight;
-  if (!(vw > 0) || !(vh > 0) || !(iw > 0) || !(ih > 0)) return EMPTY;
+  const t = computeFit({ width: iw, height: ih }, view, opts.fit ?? 'cover');
+  if (!t) return EMPTY;
   const minVis = opts.minVisibility ?? DEFAULT_MIN_VISIBILITY;
   const mirrored = opts.mirrored ?? false;
-
-  const s = Math.max(vw / iw, vh / ih);
-  const ox = (vw - iw * s) / 2;
-  const oy = (vh - ih * s) / 2;
+  const s = t.scale;
+  const ox = t.offsetX;
+  const oy = t.offsetY;
 
   const byIndex = new Map<number, ProjectedJoint>();
   frame.landmarks.forEach((lm, index) => {
@@ -91,4 +117,69 @@ export function projectSkeleton(
     if (a && b) bones.push({ from, to, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
   }
   return { joints: [...byIndex.values()], bones };
+}
+
+/* ───────────────────────── One-Euro smoothing ───────────────────────── */
+
+const MS_PER_SECOND = 1000;
+/** Normalized-coordinate tuning: still joints are calmed (3 Hz), fast feet pass almost raw. */
+const MIN_CUTOFF_HZ = 3;
+const SPEED_BETA = 30;
+const DERIVATIVE_CUTOFF_HZ = 1;
+/** A gap this long (or a backwards clock) restarts the filter instead of gliding across it. */
+const RESET_GAP_MS = 500;
+
+function alphaFor(cutoffHz: number, dtS: number): number {
+  const tau = 1 / (2 * Math.PI * cutoffHz);
+  return 1 / (1 + tau / dtS);
+}
+
+interface AxisState {
+  x: number;
+  dx: number;
+}
+
+function stepAxis(st: AxisState, raw: number, dtS: number): number {
+  const dRaw = (raw - st.x) / dtS;
+  st.dx += alphaFor(DERIVATIVE_CUTOFF_HZ, dtS) * (dRaw - st.dx);
+  const cutoff = MIN_CUTOFF_HZ + SPEED_BETA * Math.abs(st.dx);
+  st.x += alphaFor(cutoff, dtS) * (raw - st.x);
+  return st.x;
+}
+
+export type FrameSmoother = (frame: PoseFrame) => PoseFrame;
+
+/**
+ * One-Euro filter per landmark axis (adaptive cutoff: heavier smoothing when still, almost none
+ * when moving fast, so there is under one frame of lag on fast feet). Returns a new PoseFrame with
+ * the same shape; visibility/z are untouched. Stateful closure, but pure in its inputs (time comes
+ * from frame.timestampMs).
+ */
+export function createFrameSmoother(): FrameSmoother {
+  let lastTs = -Infinity;
+  let states: AxisState[] | null = null;
+  return (frame) => {
+    const dtMs = frame.timestampMs - lastTs;
+    const fresh =
+      !states || states.length !== frame.landmarks.length * 2 || !(dtMs > 0) || dtMs > RESET_GAP_MS;
+    if (fresh || !states) {
+      states = frame.landmarks.flatMap((lm) => [
+        { x: lm.x, dx: 0 },
+        { x: lm.y, dx: 0 },
+      ]);
+      lastTs = frame.timestampMs;
+      return frame;
+    }
+    const dtS = dtMs / MS_PER_SECOND;
+    lastTs = frame.timestampMs;
+    const st = states;
+    return {
+      ...frame,
+      landmarks: frame.landmarks.map((lm, i) => ({
+        ...lm,
+        x: stepAxis(st[i * 2] as AxisState, lm.x, dtS),
+        y: stepAxis(st[i * 2 + 1] as AxisState, lm.y, dtS),
+      })),
+    };
+  };
 }

@@ -80,7 +80,7 @@ export function FilmStage({
         nativeControls={false}
         style={StyleSheet.absoluteFill}
       />
-      <SkeletonOverlay frame={frame} mirrored={false} />
+      <SkeletonOverlay frame={frame} mirrored={false} fit="contain" />
       {!frame ? <Text style={styles.hint}>Film clip ready - start the drill</Text> : null}
     </View>
   );
