@@ -59,6 +59,7 @@ interface LandmarkLike {
   visibility?: number;
 }
 interface LandmarkerLike {
+  close?(): void;
   detectForVideo(
     video: VideoLike,
     timestampMs: number,
@@ -148,6 +149,10 @@ export function createThrottle(maxFps: number): (nowMs: number) => boolean {
 
 type Delegate = 'GPU' | 'CPU';
 const landmarkers = new Map<Delegate, Promise<LandmarkerLike>>();
+/** Set once GPU inference has failed on this device: later sessions go straight to CPU. */
+let gpuBroken = false;
+/** VIDEO mode needs strictly increasing timestamps for the lifetime of a (cached, shared) landmarker. */
+const lastTsByLandmarker = new WeakMap<object, number>();
 
 type VisionLib = typeof import('@mediapipe/tasks-vision');
 /** Lazy so Metro splits tasks-vision into its own async chunk; Jest (no ESM) swaps it via the hook. */
@@ -159,6 +164,7 @@ export function setVisionLibLoaderForTests(loader: (() => Promise<unknown>) | nu
     ? (loader as () => Promise<VisionLib>)
     : () => import('@mediapipe/tasks-vision');
   landmarkers.clear();
+  gpuBroken = false;
 }
 
 async function createLandmarker(delegate: Delegate): Promise<LandmarkerLike> {
@@ -185,6 +191,7 @@ function getLandmarker(delegate: Delegate): Promise<LandmarkerLike> {
 /** Test hook: forget cached landmarkers. */
 export function resetWebPoseCache(): void {
   landmarkers.clear();
+  gpuBroken = false;
 }
 
 /** GPU first, CPU fallback. Resolves with the landmarker and the delegate actually in use. */
@@ -192,6 +199,7 @@ export async function loadPoseLandmarker(): Promise<{
   landmarker: LandmarkerLike;
   delegate: Delegate;
 }> {
+  if (gpuBroken) return { landmarker: await getLandmarker('CPU'), delegate: 'CPU' };
   try {
     return { landmarker: await getLandmarker('GPU'), delegate: 'GPU' };
   } catch {
@@ -324,11 +332,13 @@ export function startWebPoseSession(opts: WebPoseSessionOptions): WebPoseSession
 
     scheduler = opts.scheduler ?? defaultScheduler(video);
     const due = createThrottle(opts.maxFps ?? WEB_POSE_MAX_FPS);
-    let lastTs = -Infinity;
+    let lastTs = -Infinity; // timestamp of the latest detect() call, used for the emitted frame
     let announced = false;
+    let switching = false;
 
     const detect = (): ReturnType<LandmarkerLike['detectForVideo']> | null => {
-      const ts = Math.max(now(), lastTs + 1);
+      const ts = Math.max(now(), (lastTsByLandmarker.get(landmarker) ?? -Infinity) + 1);
+      lastTsByLandmarker.set(landmarker, ts);
       lastTs = ts;
       try {
         return landmarker.detectForVideo(video, ts);
@@ -341,14 +351,24 @@ export function startWebPoseSession(opts: WebPoseSessionOptions): WebPoseSession
       if (stopped) return;
       handle = scheduler!.request(tick);
       if (video.readyState < 2 || !(video.videoWidth > 0) || !(video.videoHeight > 0)) return;
-      if (!due(nowMs)) return;
+      if (switching || !due(nowMs)) return;
       const result = detect();
       if (result === null && delegate === 'GPU') {
-        // GPU delegate can fail at first inference on some phones: drop to CPU once.
+        // GPU delegate can fail at first inference on some phones: drop to CPU once, forget the broken
+        // GPU landmarker, and skip frames until the CPU one is ready.
         delegate = 'CPU';
+        switching = true;
+        gpuBroken = true;
+        landmarkers.delete('GPU');
+        try {
+          landmarker.close?.(); // free the broken GPU landmarker's WebGL/WASM resources
+        } catch {
+          // already unusable
+        }
         getLandmarker('CPU')
           .then((l) => {
             landmarker = l;
+            switching = false;
           })
           .catch(() => fail('camera_error'));
         return;

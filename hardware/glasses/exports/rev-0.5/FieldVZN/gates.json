@@ -1,0 +1,275 @@
+{
+ "variant": "FieldVZN",
+ "rev": "0.5",
+ "caption": "unvalidated display prototype - not eye protection",
+ "parts": {
+  "P1": {
+   "watertight": true,
+   "bodies": 1,
+   "bodies_watertight": 1,
+   "volume_mm3": 15255.8,
+   "bbox_print_mm": [
+    165.3,
+    125.3,
+    48.0
+   ],
+   "fits_250x210_with_6mm_brim": true,
+   "overhang_area_mm2": 517.0,
+   "wall": {
+    "n": 3000,
+    "min": 0.04,
+    "p1": 1.76,
+    "p5": 3.48,
+    "median": 4.62,
+    "frac_below_min_wall": 0.01
+   }
+  },
+  "P2": {
+   "watertight": true,
+   "bodies": 1,
+   "bodies_watertight": 1,
+   "volume_mm3": 4450.7,
+   "bbox_print_mm": [
+    84.8,
+    44.0,
+    11.9
+   ],
+   "fits_250x210_with_6mm_brim": true,
+   "overhang_area_mm2": 1.9,
+   "wall": {
+    "n": 3000,
+    "min": 0.11,
+    "p1": 1.22,
+    "p5": 1.6,
+    "median": 3.19,
+    "frac_below_min_wall": 0.02
+   }
+  },
+  "P3": {
+   "watertight": true,
+   "bodies": 1,
+   "bodies_watertight": 1,
+   "volume_mm3": 14111.6,
+   "bbox_print_mm": [
+    160.7,
+    119.5,
+    17.1
+   ],
+   "fits_250x210_with_6mm_brim": true,
+   "overhang_area_mm2": 0.0,
+   "wall": {
+    "n": 3000,
+    "min": 0.47,
+    "p1": 1.42,
+    "p5": 1.7,
+    "median": 3.6,
+    "frac_below_min_wall": 0.01
+   }
+  },
+  "AR": {
+   "watertight": true,
+   "bodies": 1,
+   "bodies_watertight": 1,
+   "volume_mm3": 4291.0,
+   "bbox_print_mm": [
+    60.8,
+    21.0,
+    12.0
+   ],
+   "fits_250x210_with_6mm_brim": true,
+   "overhang_area_mm2": 0.0,
+   "wall": {
+    "n": 3000,
+    "min": 0.01,
+    "p1": 0.59,
+    "p5": 1.8,
+    "median": 4.5,
+    "frac_below_min_wall": 0.02
+   }
+  },
+  "AL": {
+   "watertight": true,
+   "bodies": 1,
+   "bodies_watertight": 1,
+   "volume_mm3": 4313.9,
+   "bbox_print_mm": [
+    60.8,
+    21.0,
+    12.0
+   ],
+   "fits_250x210_with_6mm_brim": true,
+   "overhang_area_mm2": 0.0,
+   "wall": {
+    "n": 3000,
+    "min": 0.84,
+    "p1": 1.65,
+    "p5": 1.8,
+    "median": 4.51,
+    "frac_below_min_wall": 0.0
+   }
+  }
+ },
+ "interference_mm3": {
+  "P1~P2": 0.0,
+  "P1~P3": 0.0,
+  "P1~AR": 0.0,
+  "P1~AL": 0.0,
+  "P2~P3": 0.0,
+  "P2~AR": 0.0,
+  "P2~AL": 0.0,
+  "P3~AR": 0.0,
+  "P3~AL": 0.0,
+  "AR~AL": 0.0
+ },
+ "min_gap_mm": {
+  "P1~AR": 0.3,
+  "P1~AL": 0.3,
+  "P2~P3": 0.293,
+  "P2~AL": 0.148,
+  "P3~AR": 0.148
+ },
+ "files": {
+  "P1": {
+   "print": "P1_front.stl",
+   "sha256": "fdee01fc502710aff950a6f7be0c0d45bba48baad01756160f378b0ab443bb8c"
+  },
+  "P2": {
+   "print": "P2_band_left.stl",
+   "sha256": "7e9af8c1298f5433f071ea64b862bd3bab6b6c1e1b6ec4030489e81d73023a33"
+  },
+  "P3": {
+   "print": "P3_band_right.stl",
+   "sha256": "74192bf2a5bb56fc5fe1b637d6338ef3612bd8f83f301f4c2240e2fe2fed57bf"
+  },
+  "AR": {
+   "print": "A_arm_right.stl",
+   "sha256": "939481fa1af1a0a97764b5f38621913604182f9ac5ec440ee824f0f1926dc163"
+  },
+  "AL": {
+   "print": "A_arm_left.stl",
+   "sha256": "3eae76ba7cd2078fcc1bf443ecf9f185f9b8f8b9cf534ca8f44f25850e0d1b7d"
+  }
+ },
+ "fit": {
+  "cornea_to_lens_plane_mm": 15.98,
+  "glabella_to_brow_mm": 9.1,
+  "temple_clear_nominal_mm": 4.87,
+  "temple_clear_head540_mm": 7.74,
+  "temple_clear_head600_mm": -1.1,
+  "ear_top_clearance_mm": 14.0,
+  "band_clear_562_nominal_mm": 3.59,
+  "sizing": [
+   {
+    "head_C": 540,
+    "detent_position": 10.24,
+    "in_range": true
+   },
+   {
+    "head_C": 550,
+    "detent_position": 9.17,
+    "in_range": true
+   },
+   {
+    "head_C": 562.3,
+    "detent_position": 7.84,
+    "in_range": true
+   },
+   {
+    "head_C": 570,
+    "detent_position": 7.0,
+    "in_range": true
+   },
+   {
+    "head_C": 580,
+    "detent_position": 5.89,
+    "in_range": true
+   },
+   {
+    "head_C": 590,
+    "detent_position": 4.77,
+    "in_range": true
+   },
+   {
+    "head_C": 600,
+    "detent_position": 3.64,
+    "in_range": true
+   }
+  ],
+  "fov_right_eye": {
+   "temporal_deg": 105.7,
+   "nasal_deg": 34.7,
+   "up_deg": 37.4,
+   "down_deg": 31.4
+  },
+  "arm_transition_included_angle_deg": 132.7
+ },
+ "features": {
+  "eye_stroke_mm": 0.8,
+  "vzn_stroke_min_mm": 1.04,
+  "txt_stroke_min_mm": 0.72,
+  "txt_len_mm": 20.56,
+  "txt_avail_mm": 20.6,
+  "eye_len_mm": 21.0,
+  "eye_on": "P1 side pieces",
+  "eye_s": [
+   99.5,
+   120.5
+  ],
+  "eye_clear_of_aperture_mm": 3.5,
+  "eye_clear_of_pillar_ramp_mm": 0.5,
+  "txt_end_s": 158.6,
+  "receiver_start_s": 159.6
+ },
+ "hinge": {
+  "axis_from_inner_face_mm": 3.0,
+  "knuckle_r_mm": 3.0,
+  "clearance_mm": 0.3,
+  "knuckle_wall_mm": 1.88,
+  "stop_wall_mm": 1.7,
+  "pin": "1.75 mm filament, 11.0 mm long",
+  "hole_front_mm": 1.95,
+  "hole_arm_mm": 2.25,
+  "front_knuckle_z": [
+   20.15,
+   26.0
+  ],
+  "arm_knuckle_z": [
+   14.0,
+   19.85
+  ],
+  "outward_play_deg": 2.8
+ },
+ "gates": {
+  "one_watertight_body": true,
+  "bed_250x210_brim": true,
+  "interference_zero": true,
+  "hinge_gap_ge_0p25": true,
+  "wall_p5_ge_1p6": true,
+  "knuckle_wall_ge_1p6": true,
+  "stop_wall_ge_1p6": true,
+  "overhang_arms_band_le_15mm2": true,
+  "cornea_ge_12": true,
+  "glabella_ge_4": true,
+  "temples_ge_2": true,
+  "ear_top_ge_8": true,
+  "sizes_540_600_in_range": true,
+  "text_stroke_ge_0p6": true,
+  "text_before_receiver": true,
+  "fov_temporal_ge_100": true,
+  "fov_up_ge_33_down_ge_30": true,
+  "arm_transition_ge_120deg": true,
+  "eye_logo_clear_of_opening_and_ramp": true
+ },
+ "pass": true,
+ "voxel_mm": 0.25,
+ "build_s": 36.3,
+ "coupon": {
+  "parts": 3,
+  "bores_mm": [
+   1.85,
+   1.95,
+   2.05
+  ],
+  "note": "1 tick = 1.85, 2 = 1.95, 3 = 2.05 (blind, open on top)"
+ }
+}

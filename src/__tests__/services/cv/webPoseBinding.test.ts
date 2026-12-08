@@ -486,11 +486,10 @@ describe('startWebPoseSession lifecycle', () => {
   });
 
   it('keeps skipping (no error) when the CPU landmarker also throws', async () => {
-    mockCreate.mockResolvedValue({
-      detectForVideo: () => {
-        throw new Error('bad frame');
-      },
+    const detect = jest.fn(() => {
+      throw new Error('bad frame');
     });
+    mockCreate.mockResolvedValue({ detectForVideo: detect });
     const { stream } = makeStream();
     const sched = manualScheduler();
     const onError = jest.fn();
@@ -503,8 +502,11 @@ describe('startWebPoseSession lifecycle', () => {
       scheduler: sched.scheduler,
     });
     await flush();
-    for (let i = 0; i < 6; i++) sched.fire(i * 100);
+    sched.fire(0); // GPU throws -> switch to CPU
+    await flush(); // CPU landmarker now active
+    for (let i = 1; i < 6; i++) sched.fire(i * 100);
     await flush();
+    expect(detect).toHaveBeenCalledTimes(6); // 1 GPU + 5 CPU frames, every CPU throw skipped
     expect(onError).not.toHaveBeenCalled();
   });
 
@@ -621,5 +623,108 @@ describe('SEC-3 (web)', () => {
   it('never uploads or records the stream', () => {
     const s = readFileSync(join(src, 'services/cv/webPoseBinding.web.ts'), 'utf8');
     expect(s).not.toMatch(/MediaRecorder|fetch\(|XMLHttpRequest|sendBeacon|toDataURL|WebSocket/);
+  });
+});
+
+describe('GPU inference failure', () => {
+  it('pauses detection while the CPU landmarker loads and sends later sessions straight to CPU', async () => {
+    const gpuDetect = jest.fn(() => {
+      throw new Error('gpu lost');
+    });
+    const cpuDetect = jest.fn(() => ({ landmarks: [fullPose()] }));
+    let releaseCpu: (v: unknown) => void = () => undefined;
+    mockCreate.mockImplementation((_f: unknown, o: any) =>
+      o.baseOptions.delegate === 'GPU'
+        ? Promise.resolve({ detectForVideo: gpuDetect })
+        : new Promise((res) => {
+            releaseCpu = () => res({ detectForVideo: cpuDetect });
+          }),
+    );
+    const sched = manualScheduler();
+    let t = 0;
+    web.startWebPoseSession({
+      video: makeVideo(),
+      facing: 'front',
+      onResult: jest.fn(),
+      onError: jest.fn(),
+      mediaDevices: { getUserMedia: () => Promise.resolve(makeStream().stream) },
+      scheduler: sched.scheduler,
+      now: () => (t += 100),
+    });
+    await flush();
+    sched.fire(0); // GPU throws -> switch begins, CPU still loading
+    sched.fire(100);
+    sched.fire(200);
+    expect(gpuDetect).toHaveBeenCalledTimes(1); // no retries on the broken GPU landmarker
+    await flush(); // CPU creation is now pending (not resolved)
+    sched.fire(300);
+    expect(gpuDetect).toHaveBeenCalledTimes(1);
+    expect(cpuDetect).not.toHaveBeenCalled();
+    releaseCpu(undefined);
+    await flush();
+    sched.fire(400);
+    expect(cpuDetect).toHaveBeenCalledTimes(1);
+
+    mockCreate.mockClear();
+    await expect(web.loadPoseLandmarker()).resolves.toMatchObject({ delegate: 'CPU' });
+    expect(mockCreate).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      baseOptions: expect.objectContaining({ delegate: 'GPU' }),
+    }));
+  });
+});
+
+describe('VIDEO-mode timestamps across sessions', () => {
+  it('stay strictly increasing on a shared landmarker even if the clock repeats', async () => {
+    const seen: number[] = [];
+    const detect = jest.fn((_v: unknown, ts: number) => {
+      seen.push(ts);
+      return { landmarks: [fullPose()] };
+    });
+    const close = jest.fn();
+    mockCreate.mockResolvedValue({ detectForVideo: detect, close });
+    const run = async () => {
+      const sched = manualScheduler();
+      const s = web.startWebPoseSession({
+        video: makeVideo(),
+        facing: 'front',
+        onResult: jest.fn(),
+        onError: jest.fn(),
+        mediaDevices: { getUserMedia: () => Promise.resolve(makeStream().stream) },
+        scheduler: sched.scheduler,
+        now: () => 1000, // frozen clock
+      });
+      await flush();
+      sched.fire(0);
+      sched.fire(100);
+      s.stop();
+    };
+    await run();
+    await run(); // second session reuses the cached landmarker
+    expect(seen).toHaveLength(4);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThan(seen[i - 1]!);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('closes the broken GPU landmarker when inference fails', async () => {
+    const close = jest.fn();
+    mockCreate.mockImplementation((_f: unknown, o: any) =>
+      Promise.resolve(
+        o.baseOptions.delegate === 'GPU'
+          ? { detectForVideo: () => { throw new Error('gpu lost'); }, close }
+          : { detectForVideo: () => ({ landmarks: [fullPose()] }) },
+      ),
+    );
+    const sched = manualScheduler();
+    web.startWebPoseSession({
+      video: makeVideo(),
+      facing: 'front',
+      onResult: jest.fn(),
+      onError: jest.fn(),
+      mediaDevices: { getUserMedia: () => Promise.resolve(makeStream().stream) },
+      scheduler: sched.scheduler,
+    });
+    await flush();
+    sched.fire(0);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });
