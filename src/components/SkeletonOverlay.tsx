@@ -1,7 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Canvas, Circle, Group, Line, vec } from '@shopify/react-native-skia';
-import { createFrameSmoother, projectSkeleton, type FitMode } from '../domain/pose/skeleton';
+import {
+  createFrameSmoother,
+  projectSkeleton,
+  type FitMode,
+  type FrameSmoother,
+} from '../domain/pose/skeleton';
 import type { PoseFrame } from '../types/contracts';
 import { borders, colors, sizes } from '../theme/tokens';
 
@@ -21,14 +26,15 @@ export function SkeletonOverlay({
   fit = 'cover',
   testID = 'skeleton-overlay',
 }: SkeletonOverlayProps): React.ReactElement {
-  const smootherRef = useRef(createFrameSmoother());
+  const smootherRef = useRef<FrameSmoother | null>(null);
+  smootherRef.current ??= createFrameSmoother();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
   };
   // Smooth once per frame (not per resize), then project.
-  const smoothed = useMemo(() => (frame ? smootherRef.current(frame) : null), [frame]);
+  const smoothed = useMemo(() => (frame ? (smootherRef.current as FrameSmoother)(frame) : null), [frame]);
   const skeleton = useMemo(
     () => (smoothed ? projectSkeleton(smoothed, size, { mirrored, minVisibility, fit }) : null),
     [smoothed, size, mirrored, minVisibility, fit],

@@ -20,8 +20,9 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
-DEFAULT_ASSEMBLY = Path(
-    r"D:\company ideas\pitch-iq-mvp\hardware\glasses\exports\rev-0.5\FieldVZN\_assembly"
+DEFAULT_ASSEMBLY = (
+    Path(__file__).resolve().parent.parent
+    / "hardware" / "glasses" / "exports" / "rev-0.5" / "FieldVZN" / "_assembly"
 )
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / "public" / "models" / "fieldvzn.glb"
 

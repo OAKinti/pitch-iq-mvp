@@ -90,7 +90,15 @@ export function createFrameEngine(opts: FrameEngineOptions): FrameEngine {
 
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
-  const envTexture: Texture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const room = new RoomEnvironment();
+  const envTarget = pmrem.fromScene(room, 0.04);
+  const envTexture: Texture = envTarget.texture;
+  room.traverse((child) => {
+    const m = child as Mesh;
+    if (!m.isMesh) return;
+    (m.geometry as BufferGeometry).dispose();
+    (m.material as Material).dispose();
+  });
   scene.environment = envTexture;
   scene.environmentIntensity = 0.55;
 
@@ -279,8 +287,16 @@ export function createFrameEngine(opts: FrameEngineOptions): FrameEngine {
   new GLTFLoader().load(
     opts.modelUrl,
     (gltf) => {
-      if (disposed) return;
       const root = gltf.scene;
+      if (disposed) {
+        root.traverse((child) => {
+          const m = child as Mesh;
+          if (!m.isMesh) return;
+          (m.geometry as BufferGeometry).dispose();
+          (m.material as Material).dispose();
+        });
+        return;
+      }
       for (const name of PART_NAMES) {
         const obj = root.getObjectByName(name);
         if (obj) {
@@ -320,7 +336,10 @@ export function createFrameEngine(opts: FrameEngineOptions): FrameEngine {
       opts.onReady();
     },
     undefined,
-    (err) => opts.onError(err instanceof Error ? err.message : 'model-load-failed'),
+    (err) => {
+      if (disposed) return;
+      opts.onError(err instanceof Error ? err.message : 'model-load-failed');
+    },
   );
   raf = requestAnimationFrame(frame);
 
@@ -361,6 +380,7 @@ export function createFrameEngine(opts: FrameEngineOptions): FrameEngine {
       ground.geometry.dispose();
       (ground.material as Material).dispose();
       envTexture.dispose();
+      envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

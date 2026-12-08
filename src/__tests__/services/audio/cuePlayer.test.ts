@@ -204,7 +204,7 @@ describe('cuePlayer', () => {
 
   describe('priorities and spacing', () => {
     const textOf = (id: string) => `cue ${id} ${'x'.repeat(40)}`; // ~2.6 s estimated
-    const mk = async () => {
+    const mk = async (text: (id: string) => string = textOf) => {
       const made: ReturnType<typeof mkPlayer>[] = [];
       const deps: CuePlayerDeps = {
         createPlayer: () => {
@@ -219,7 +219,7 @@ describe('cuePlayer', () => {
         drill_sergeant: {},
         hype: {},
       };
-      const cp = createCuePlayer({ sources: src, deps, cueText: textOf });
+      const cp = createCuePlayer({ sources: src, deps, cueText: text });
       await cp.prepare('captain');
       made.forEach((p) => (p.play as jest.Mock).mockClear());
       return { cp, made };
@@ -245,6 +245,21 @@ describe('cuePlayer', () => {
       jest.advanceTimersByTime(3000);
       expect(cp.play('halfway')).toBe(false); // same cue < 8 s after its last play
       jest.advanceTimersByTime(6000);
+      expect(cp.play('halfway')).toBe(true);
+    });
+
+    it('gap rules hold on their own when the previous clip has already finished', async () => {
+      // Short lines: each clip is "busy" for only minClipMs (1.2 s), so these drops are the
+      // normalGapMs / sameCueGapMs rules, not the busy check.
+      const { cp } = await mk(() => 'ok');
+      expect(cp.play('halfway')).toBe(true); // t = 0
+      jest.advanceTimersByTime(1500); // not busy, but < 2.5 s since the last normal cue
+      expect(cp.play('pace_up')).toBe(false);
+      jest.advanceTimersByTime(1000); // t = 2500
+      expect(cp.play('pace_up')).toBe(true);
+      jest.advanceTimersByTime(2500); // t = 5000: 2.5 s since pace_up, only 5 s since halfway
+      expect(cp.play('halfway')).toBe(false);
+      jest.advanceTimersByTime(3000); // t = 8000
       expect(cp.play('halfway')).toBe(true);
     });
 

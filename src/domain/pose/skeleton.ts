@@ -158,7 +158,9 @@ export type FrameSmoother = (frame: PoseFrame) => PoseFrame;
 export function createFrameSmoother(): FrameSmoother {
   let lastTs = -Infinity;
   let states: AxisState[] | null = null;
-  return (frame) => {
+  let lastIn: PoseFrame | null = null;
+  let lastOut: PoseFrame | null = null;
+  const step = (frame: PoseFrame): PoseFrame => {
     const dtMs = frame.timestampMs - lastTs;
     const fresh =
       !states || states.length !== frame.landmarks.length * 2 || !(dtMs > 0) || dtMs > RESET_GAP_MS;
@@ -181,5 +183,13 @@ export function createFrameSmoother(): FrameSmoother {
         y: stepAxis(st[i * 2 + 1] as AxisState, lm.y, dtS),
       })),
     };
+  };
+  // Idempotent per frame object: React may render (and run useMemo) twice for the same frame
+  // (StrictMode, concurrent retries); a repeat must not reset or advance the filter state.
+  return (frame) => {
+    if (frame === lastIn && lastOut) return lastOut;
+    lastIn = frame;
+    lastOut = step(frame);
+    return lastOut;
   };
 }

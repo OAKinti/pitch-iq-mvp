@@ -28,6 +28,42 @@ Changes from rev-0.4, from the owner's notes (soccer use):
   FIELDVZN is on the right arm, behind the eye.
 - Unchanged: the hinge (pins, 1.7 mm stop face), the back band, the camera window, and all fit clearances.
 
+## Back band reprint (Dec 8, replaces printer 3's file below)
+
+The original band file failed in two ways:
+
+- **Early:** the band stands on its 3.6 mm edge, the file had no brim, and the edge lifted or tipped over.
+- **At the very end:** the last layers are tiny islands that had no time to cool, and they melted.
+
+The new files are in `gcode_200C/`. Each also has a plain `.gcode` copy there.
+
+| Printer | File | Time | Filament |
+|---|---|---|---|
+| **A** | `Band_P3_right_200C_brim_tower.bgcode` (right half + a Ø14 mm cooling tower) | 1 h 55 m | 19.5 g |
+| **B** | `Band_P2_left_200C_brim.bgcode` (left half) | 35 m | 5.4 g |
+
+What changed:
+
+- **Brim:** 8 mm, inside and outside.
+- **First layer:** 15 mm/s, bed 65 °C, then 60 °C.
+- **Temperature:** 210 °C first layer, then **200 °C**.
+- **Slower walls:** 25 mm/s outer, 40 mm/s inner.
+- **Travel:** the nozzle lifts 0.4 mm and avoids crossing the walls.
+- **Cooling:** every layer takes at least 24 s. The tower is throwaway, and the nozzle visits it each layer so the band's
+  tip can cool. Snap it off and bin it.
+
+More files in `gcode_200C/`:
+
+- `Band_P2_P3_200C_brim.bgcode`: both halves on one printer (2 h 14 m), without the tower.
+- `Band_P2_left_200C_brim_0.15mm.bgcode`: a finer, slower left half (44 m). Use it if its thin slotted tail wobbles.
+
+Before you start:
+
+1. Wipe the sheet with isopropyl alcohol.
+2. Watch the first layer. The brim must be flat and joined on both sides of the band. If a corner lifts, stop, add a thin
+   coat of glue stick, and restart.
+3. When it's done, let the sheet cool, then peel off the brim. Clean the edge with a knife or sandpaper.
+
 ## The three printers (all start at once; everything is done in about 2 h)
 
 Every file is for an Original Prusa MK3.5/MK3.5S with a 0.4 nozzle and PLA. Each file checks the printer and nozzle when
@@ -38,7 +74,7 @@ refuses the binary file.
 |---|---|---|---|---|
 | **1** | `P1_front_MK3.5S_0.4n_PLA_0.20mm_1h54m35s.bgcode` | 1 h 55 m | 25.3 g | **supports inside the lens openings + under the nose saddle and pads** / 6 mm outer brim |
 | **2** | `COUPON_hinge_MK3.5S_0.4n_PLA_0.20mm_20m37s.bgcode`, **then** `Arms_left_right_MK3.5S_0.4n_PLA_0.20mm_36m1s.bgcode` | 21 m + 36 m | 3.2 + 9.3 g | none / 4 mm and 5 mm brims |
-| **3** | `Band_P2_P3_MK3.5S_0.4n_PLA_0.20mm_1h12m9s.bgcode` | 1 h 12 m | 21.3 g | none / none |
+| **3** | ~~`Band_P2_P3_MK3.5S_0.4n_PLA_0.20mm_1h12m9s.bgcode`~~ (it failed: use the band reprint files above) | 1 h 12 m | 21.3 g | none / none |
 
 Settings (already in the files, nothing to change):
 

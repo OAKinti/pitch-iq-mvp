@@ -198,6 +198,17 @@ describe('createFrameSmoother (One-Euro)', () => {
     expect(lag).toBeLessThan(0.15); // less than one frame of travel
   });
 
+  it('is idempotent for the same frame object (React double render must not reset the filter)', () => {
+    const s = createFrameSmoother();
+    s(moving(0.5, 0));
+    const f = moving(0.51, 50);
+    const first = s(f);
+    expect(s(f)).toBe(first); // repeat returns the cached output, not a reset passthrough
+    expect(first).not.toBe(f);
+    const next = s(moving(0.52, 100));
+    expect(next.landmarks[11]?.x).toBeLessThan(0.52); // still smoothing, state not reset
+  });
+
   it('restarts on a long gap or a backwards clock', () => {
     const s = createFrameSmoother();
     s(moving(0.1, 0));

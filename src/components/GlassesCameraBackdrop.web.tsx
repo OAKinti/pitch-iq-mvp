@@ -29,27 +29,37 @@ export function GlassesCameraBackdrop({
     }
     let cancelled = false;
     let stream: MediaStream | null = null;
+    const release = (): void => {
+      stream?.getTracks().forEach((t) => t.stop());
+      stream = null;
+      const el = videoRef.current;
+      if (el) el.srcObject = null;
+    };
+    const fail = (): void => {
+      release();
+      if (!cancelled) cb.current?.(false);
+    };
     media
       .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
       .then((s) => {
-        if (cancelled) {
-          s.getTracks().forEach((t) => t.stop());
-          return;
-        }
         stream = s;
         const el = videoRef.current;
-        if (el) {
-          el.srcObject = s;
-          void el.play?.();
-          cb.current?.(true);
+        if (cancelled || !el) {
+          fail();
+          return;
         }
+        el.srcObject = s;
+        // Only report the camera as available once playback actually starts (autoplay can reject).
+        Promise.resolve(el.play?.())
+          .then(() => {
+            if (!cancelled) cb.current?.(true);
+          })
+          .catch(fail);
       })
-      .catch(() => {
-        if (!cancelled) cb.current?.(false);
-      });
+      .catch(fail);
     return () => {
       cancelled = true;
-      stream?.getTracks().forEach((t) => t.stop());
+      release();
       cb.current?.(false);
     };
   }, [active]);
