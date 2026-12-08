@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
   HudButton,
   HudPanel,
@@ -14,6 +14,8 @@ import { useAppState } from '../state/AppStateContext';
 import { useDrillRunner } from '../state/useDrillRunner';
 import { SkeletonOverlay } from '../components/SkeletonOverlay';
 import { FilmStage } from '../components/FilmStage';
+import { DRILL_GUIDES, DrillCountdown, DrillWalkthrough } from '../components/DrillWalkthrough';
+import { GlassesPovStage } from '../components/GlassesPovStage';
 import { MediapipePoseView, preloadLiveVision } from '../services/cv';
 import { getFilmClip } from '../services/cv/filmClips';
 import type { DrillResult, DrillType } from '../types/contracts';
@@ -24,7 +26,7 @@ const DRILLS: readonly { id: DrillType; label: string; sub: string }[] = [
   { id: 'agility_shuttle', label: 'Agility Shuttle', sub: '6 legs, turn sharp' },
 ];
 
-type SourceMode = 'film' | 'simulate' | 'live';
+type SourceMode = 'film' | 'simulate' | 'live' | 'glasses';
 const FILM_MISSING = 'Film clip not added yet';
 
 const MIN_FRAMING_QUALITY = 0.5;
@@ -46,6 +48,9 @@ const SOURCE_NOTICES: Record<string, string> = {
 const LOADING_NOTICE = 'Loading coach vision…';
 const IS_WEB = Platform.OS === 'web';
 const MS_PER_SECOND = 1000;
+const COUNTDOWN_FROM = 3;
+const WIDE_BREAKPOINT = 900;
+const CONTENT_MAX_WIDTH = sizes.ovrCardWidth * 4;
 const SECONDS_PER_MINUTE = 60;
 const TIMER_WIDTH = 4;
 
@@ -65,10 +70,15 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
   const defaultMode: SourceMode = filmClip ? 'film' : 'live';
   const picked = choice ?? defaultMode;
   const mode: SourceMode = picked === 'film' && !filmClip ? 'live' : picked;
-  const simulate = mode === 'simulate';
+  const simulate = mode === 'simulate' || mode === 'glasses';
   const [notice, setNotice] = useState<string | null>(null);
   const [facing, setFacing] = useState<'front' | 'back'>('front');
   const [visionLoading, setVisionLoading] = useState(false);
+  const [seen, setSeen] = useState<Partial<Record<DrillType, boolean>>>({});
+  const [howOpen, setHowOpen] = useState(true); // the first visit always opens the walkthrough
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const { width: windowWidth } = useWindowDimensions();
+  const wide = windowWidth >= WIDE_BREAKPOINT;
   const hasConsent = app.hasConsent('camera_skeletal_tracking');
   const parentLocked = app.requiresParent && !app.hasConsent('parental_verified');
   const { cuePlayer } = app;
@@ -95,6 +105,7 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
       runnerRef.current.reset();
       setNotice(BACKGROUND_NOTICE);
     }
+    setCountdown(null);
   }, [app.backgroundTick]);
 
   useEffect(() => {
@@ -105,12 +116,15 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
     if (running) return;
     runner.reset();
     setNotice(null);
+    setCountdown(null);
+    setHowOpen(!seen[next]);
     setDrill(next);
   };
 
   const changeMode = (next: SourceMode) => {
     runner.reset(); // CON-2: one drill, one provider kind
     setNotice(null);
+    setCountdown(null);
     setVisionLoading(false);
     // Pressing the selected Simulate chip again switches back to the default source.
     setChoice(next === 'simulate' && mode === 'simulate' ? null : next);
@@ -119,7 +133,35 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
   const start = () => {
     if (!hasConsent) return;
     setNotice(null);
+    setHowOpen(false);
+    setSeen((prev) => ({ ...prev, [drill]: true }));
     runner.start();
+  };
+  const startRef = useRef(start);
+  startRef.current = start;
+
+  useEffect(() => {
+    if (countdown === null) return undefined;
+    const id = setTimeout(() => {
+      if (countdown <= 1) {
+        setCountdown(null);
+        startRef.current();
+      } else {
+        setCountdown(countdown - 1);
+      }
+    }, MS_PER_SECOND);
+    return () => clearTimeout(id);
+  }, [countdown]);
+
+  const walkthroughReady = () => {
+    if (!hasConsent) return;
+    setSeen((prev) => ({ ...prev, [drill]: true }));
+    setHowOpen(false);
+    setCountdown(COUNTDOWN_FROM);
+  };
+  const walkthroughSkip = () => {
+    setSeen((prev) => ({ ...prev, [drill]: true }));
+    setHowOpen(false);
   };
 
   const completedResult = useRef<DrillResult | null>(null);
@@ -141,86 +183,74 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
     ? LOADING_NOTICE
     : (notice ?? (runner.sourceError ? (SOURCE_NOTICES[runner.sourceError] ?? null) : null));
   const cueText = latestCue ? app.voiceCoach.cue(latestCue).text : 'Awaiting cue';
+  const guide = DRILL_GUIDES[drill];
+  const counting = countdown !== null;
+  const showWalkthrough = howOpen && !running && !metricsDone && !counting;
 
-  return (
-    <ScreenFrame testID="screen-combine" kicker="Combine · live telemetry" title="Drill stage">
-      <NavBackButton />
-      <View style={styles.wrapRow}>
-        {DRILLS.map((d) => (
-          <View key={d.id} style={styles.half}>
-            <OptionChip
-              testID={`drill-option-${d.id}`}
-              label={d.label}
-              sublabel={d.sub}
-              selected={drill === d.id}
-              onPress={() => selectDrill(d.id)}
-            />
-          </View>
-        ))}
-      </View>
-
-      <View style={styles.wrapRow}>
-        <View style={styles.third}>
-          <OptionChip
-            testID="source-film"
-            label="Film"
-            {...(filmClip ? {} : { sublabel: FILM_MISSING })}
-            selected={mode === 'film'}
-            disabled={!filmClip}
-            onPress={() => changeMode('film')}
-          />
-        </View>
-        <View style={styles.third}>
-          <OptionChip
-            testID="simulate-toggle"
-            label="Simulate"
-            selected={mode === 'simulate'}
-            onPress={() => changeMode('simulate')}
-          />
-        </View>
-        <View style={styles.third}>
-          <OptionChip
-            testID="source-live"
-            label="Live camera"
-            selected={mode === 'live'}
-            onPress={() => changeMode('live')}
-          />
-        </View>
-      </View>
-
-      {IS_WEB && mode === 'live' ? (
-        <View style={styles.wrapRow}>
-          <View style={styles.half}>
-            <OptionChip
-              testID="facing-front"
-              label="Front camera"
-              selected={facing === 'front'}
-              disabled={running}
-              onPress={() => setFacing('front')}
-            />
-          </View>
-          <View style={styles.half}>
-            <OptionChip
-              testID="facing-back"
-              label="Rear camera"
-              selected={facing === 'back'}
-              disabled={running}
-              onPress={() => setFacing('back')}
-            />
-          </View>
-        </View>
-      ) : null}
-
-      {mode === 'film' && filmClip ? (
-        <FilmStage
-          testID="drill-stage"
-          video={filmClip.video}
-          clip={filmClip.clip}
-          provider={provider}
-          running={running}
-          frame={latestFrame}
+  const sourceChips = (
+    <View style={styles.wrapRow}>
+      <View style={wide ? styles.quarter : styles.half}>
+        <OptionChip
+          testID="source-film"
+          label="Film"
+          {...(filmClip ? {} : { sublabel: FILM_MISSING })}
+          selected={mode === 'film'}
+          disabled={!filmClip}
+          onPress={() => changeMode('film')}
         />
-      ) : (
+      </View>
+      <View style={wide ? styles.quarter : styles.half}>
+        <OptionChip
+          testID="simulate-toggle"
+          label="Simulate"
+          selected={mode === 'simulate'}
+          onPress={() => changeMode('simulate')}
+        />
+      </View>
+      <View style={wide ? styles.quarter : styles.half}>
+        <OptionChip
+          testID="source-live"
+          label="Live camera"
+          selected={mode === 'live'}
+          onPress={() => changeMode('live')}
+        />
+      </View>
+      <View style={wide ? styles.quarter : styles.half}>
+        <OptionChip
+          testID="source-glasses"
+          label="Glasses POV"
+          sublabel="Concept preview"
+          selected={mode === 'glasses'}
+          onPress={() => changeMode('glasses')}
+        />
+      </View>
+    </View>
+  );
+
+  const stage =
+    mode === 'film' && filmClip ? (
+      <FilmStage
+        testID="drill-stage"
+        video={filmClip.video}
+        clip={filmClip.clip}
+        provider={provider}
+        running={running}
+        frame={latestFrame}
+      />
+    ) : mode === 'glasses' ? (
+      <View testID="drill-stage">
+        <GlassesPovStage
+          drill={drill}
+          running={running}
+          count={count}
+          elapsedMs={snapshot?.elapsedMs ?? 0}
+          rate={rate}
+          cueText={cueText}
+          targetSide={count % 2 === 0 ? 0 : 1}
+          cameraAllowed={hasConsent && !parentLocked}
+        />
+      </View>
+    ) : (
       <View testID="drill-stage" style={styles.stage}>
         {sourceKind === 'mediapipe' && provider && running ? (
           <MediapipePoseView
@@ -237,7 +267,17 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
         />
         {!latestFrame ? <Text style={styles.stageHint}>Skeleton joints appear here</Text> : null}
       </View>
-      )}
+    );
+
+  const stats = (
+    <>
+      <View style={styles.counterCard}>
+        <SectionLabel text={isBall ? 'Touches' : 'Legs'} tone="muted" />
+        <Text testID="live-counter" style={styles.bigCounter}>
+          {String(count)}
+        </Text>
+        <Text style={styles.counterTimer}>{formatTimer(snapshot?.elapsedMs ?? 0)}</Text>
+      </View>
 
       <View style={styles.framing}>
         <SectionLabel
@@ -309,19 +349,150 @@ export function CombineDrillScreen({ seed }: { seed?: number }) {
       ) : (
         <HudButton
           testID="drill-start"
-          label={running ? 'Drill running' : 'Start drill'}
+          label={counting ? 'Get ready' : running ? 'Drill running' : 'Start drill'}
           onPress={start}
-          disabled={!hasConsent || running}
+          disabled={!hasConsent || running || counting}
         />
       )}
+    </>
+  );
+
+  return (
+    <ScreenFrame testID="screen-combine" kicker="Combine · live telemetry">
+      <View style={styles.content}>
+        <NavBackButton />
+
+        <View style={styles.hero}>
+          <View style={styles.heroText}>
+            <Text testID="drill-hero-title" style={styles.heroTitle}>
+              {guide.title}
+            </Text>
+            <Text style={styles.heroTagline}>{guide.tagline}</Text>
+          </View>
+          <View>
+            <HudButton
+              testID="drill-howto"
+              label="How to"
+              variant="secondary"
+              onPress={() => setHowOpen(true)}
+              disabled={running || counting}
+            />
+          </View>
+        </View>
+
+        <View style={styles.wrapRow}>
+          {DRILLS.map((d) => (
+            <View key={d.id} style={styles.half}>
+              <OptionChip
+                testID={`drill-option-${d.id}`}
+                label={d.label}
+                sublabel={d.sub}
+                selected={drill === d.id}
+                onPress={() => selectDrill(d.id)}
+              />
+            </View>
+          ))}
+        </View>
+
+        {sourceChips}
+
+        {IS_WEB && mode === 'live' ? (
+          <View style={styles.wrapRow}>
+            <View style={styles.half}>
+              <OptionChip
+                testID="facing-front"
+                label="Front camera"
+                selected={facing === 'front'}
+                disabled={running}
+                onPress={() => setFacing('front')}
+              />
+            </View>
+            <View style={styles.half}>
+              <OptionChip
+                testID="facing-back"
+                label="Rear camera"
+                selected={facing === 'back'}
+                disabled={running}
+                onPress={() => setFacing('back')}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {showWalkthrough ? (
+          <DrillWalkthrough
+            drill={drill}
+            onReady={walkthroughReady}
+            onSkip={walkthroughSkip}
+            readyDisabled={!hasConsent}
+          />
+        ) : null}
+
+        <View style={[styles.columns, wide && styles.columnsWide]}>
+          <View style={[styles.stageCol, wide && styles.stageColWide]}>
+            <View style={styles.stageWrap}>
+              {stage}
+              {counting ? <DrillCountdown value={countdown} /> : null}
+            </View>
+          </View>
+          <View style={[styles.statsCol, wide && styles.statsColWide]}>{stats}</View>
+        </View>
+      </View>
     </ScreenFrame>
   );
 }
 
 const styles = StyleSheet.create({
+  content: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
+    gap: spacing.lg,
+  },
+  hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  heroText: { flex: 1, gap: spacing.xs },
+  heroTitle: {
+    color: colors.textPrimary,
+    fontFamily: typography.family.display,
+    fontSize: typography.size.display,
+    fontWeight: typography.weight.black,
+    letterSpacing: typography.letterSpacing.tight,
+  },
+  heroTagline: { color: colors.textSecondary, fontSize: typography.size.bodyLg },
+  columns: { gap: spacing.lg },
+  columnsWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  stageCol: { width: '100%' },
+  stageColWide: { flex: 3, width: undefined },
+  statsCol: { width: '100%', gap: spacing.lg },
+  statsColWide: { flex: 2, width: undefined },
+  stageWrap: { width: '100%', position: 'relative' },
+  counterCard: {
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: borders.hairline,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  bigCounter: {
+    color: colors.accent,
+    fontFamily: typography.family.display,
+    fontSize: typography.size.hero,
+    fontWeight: typography.weight.black,
+    textShadowColor: colors.accentGlow,
+    textShadowRadius: spacing.xl,
+    ...typography.tabular,
+  },
+  counterTimer: {
+    color: colors.telemetry,
+    fontFamily: typography.family.mono,
+    fontSize: typography.size.bodyLg,
+    ...typography.tabular,
+  },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   half: { width: '48%' },
-  third: { width: '31%' },
+  quarter: { width: '23.5%' },
   stage: {
     width: '100%',
     aspectRatio: sizes.stageAspect,
