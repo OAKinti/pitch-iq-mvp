@@ -125,8 +125,8 @@ export function OnboardingScreen() {
       {...(step === 'age' ? {} : { title: step === 'consent' ? 'Motion tracking release' : 'Pick your coach' })}
     >
       {step === 'age' && app.hydrated && (
-        <Columns style={styles.heroColumns}>
-          <View style={styles.heroCopy}>
+        <Columns style={wide ? styles.heroColumns : styles.heroColumnsNarrow}>
+          <View style={wide ? styles.heroCopy : styles.heroCopyNarrow}>
             <Reveal index={0}>
               <Text accessibilityRole="header" style={[styles.heroTitle, wide && styles.heroTitleWide]}>
                 Your AI football coach.{'\n'}
@@ -155,7 +155,7 @@ export function OnboardingScreen() {
               ))}
             </View>
           </View>
-          <Reveal index={3} style={styles.heroForm}>
+          <Reveal index={3} style={wide ? styles.heroForm : styles.heroFormNarrow}>
             <HudPanel title="Birth date" accent glow>
               <Text style={styles.formTitle}>Start your rating</Text>
               <Text style={styles.body}>
@@ -332,6 +332,10 @@ const styles = StyleSheet.create({
   heroColumns: { alignItems: 'center', gap: spacing.xxl },
   heroCopy: { flex: 1.25, gap: spacing.lg },
   heroForm: { flex: 1, width: '100%', maxWidth: sizes.heroCardMax },
+  // Phone: stacked, full-width blocks with natural height (flex/center would collapse or shrink-wrap them)
+  heroColumnsNarrow: { alignItems: 'stretch', gap: spacing.xl },
+  heroCopyNarrow: { width: '100%', gap: spacing.lg },
+  heroFormNarrow: { width: '100%' },
   heroTitle: {
     color: colors.textPrimary,
     fontFamily: typography.family.display,
