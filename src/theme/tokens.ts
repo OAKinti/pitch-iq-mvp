@@ -282,3 +282,56 @@ export const tokens = {
 } as const;
 export type Tokens = typeof tokens;
 export default tokens;
+
+/**
+ * Career hub (slice `career`): flame, season path, daily-goal ring, week chart and trophy tiles.
+ * Appended last so slice merges stay conflict-free; values reuse the frozen palette.
+ */
+export const careerTokens = {
+  colors: {
+    flame: palette.amber400,
+    flameCore: palette.gold400,
+    flameOff: palette.slate400,
+    nodeDone: palette.lime500,
+    nodeLockedFill: palette.carbon800,
+    nodeLockedEdge: palette.carbon600,
+    trackIdle: palette.carbon700,
+    trophyEarned: palette.gold400,
+    trophySilhouette: palette.carbon600,
+  },
+  sizes: {
+    ring: 104,
+    ringStroke: 10,
+    flame: 30,
+    flameLg: 40,
+    xpBar: 12,
+    node: 76,
+    nodeIcon: 30,
+    nodeBadge: 24,
+    pathConnectorW: 6,
+    pathConnectorH: 28,
+    pathLabelW: 168,
+    bubbleCaret: 8,
+    chartHeight: 96,
+    chartBar: 22,
+    chartBarMin: 4,
+    trophyTile: 148,
+    trophyMedal: 56,
+    potentialTrack: 10,
+    potentialMarker: 4,
+    homeIcon: 24,
+  },
+  /** Horizontal zig-zag offsets (px) for successive path nodes. */
+  pathOffsets: [0, 56, 0, -56, 0, 56] as readonly number[],
+  /** Phone cap so the path never leaves a 360 px screen. */
+  pathOffsetPhone: [0, 40, 0, -40, 0, 40] as readonly number[],
+  motion: {
+    pulseMs: 900,
+    flameMs: 700,
+    bubbleMs: 800,
+    pulseScale: 1.08,
+    flameScale: 1.12,
+    bubbleLift: 4,
+  },
+  opacity: { silhouette: 0.55, ghost: 0.35 },
+} as const;
