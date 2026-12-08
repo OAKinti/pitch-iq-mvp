@@ -1,0 +1,206 @@
+{
+ "variant": "PitchShield",
+ "rev": "0.3",
+ "caption": "unvalidated display prototype - not eye protection",
+ "method": "Unvalidated display prototype - not eye protection.",
+ "parts": {
+  "P1": {
+   "watertight": true,
+   "winding_consistent": true,
+   "bodies": 1,
+   "volume_mm3": 33969.0,
+   "bbox_print_mm": [
+    188.0,
+    146.8,
+    48.0
+   ],
+   "bed_rotation_deg": 3.0,
+   "fits_250x210_with_6mm_brim": true,
+   "fits_220x220": true,
+   "z_le_200": true,
+   "fits_180x180": false,
+   "overhang_area_mm2": 214.0,
+   "wall": {
+    "n": 3000,
+    "min": 0.02,
+    "p1": 1.07,
+    "p5": 1.8,
+    "median": 2.57,
+    "frac_below_min_wall": 0.02
+   }
+  },
+  "P2": {
+   "watertight": true,
+   "winding_consistent": true,
+   "bodies": 1,
+   "volume_mm3": 5530.3,
+   "bbox_print_mm": [
+    94.1,
+    53.0,
+    11.9
+   ],
+   "bed_rotation_deg": 100.0,
+   "fits_250x210_with_6mm_brim": true,
+   "fits_220x220": true,
+   "z_le_200": true,
+   "fits_180x180": true,
+   "overhang_area_mm2": 1.9,
+   "wall": {
+    "n": 3000,
+    "min": 0.26,
+    "p1": 1.54,
+    "p5": 1.8,
+    "median": 4.5,
+    "frac_below_min_wall": 0.01
+   }
+  },
+  "P3": {
+   "watertight": true,
+   "winding_consistent": true,
+   "bodies": 1,
+   "volume_mm3": 14137.0,
+   "bbox_print_mm": [
+    157.8,
+    118.2,
+    17.1
+   ],
+   "bed_rotation_deg": 43.0,
+   "fits_250x210_with_6mm_brim": true,
+   "fits_220x220": true,
+   "z_le_200": true,
+   "fits_180x180": true,
+   "overhang_area_mm2": 0.0,
+   "wall": {
+    "n": 3000,
+    "min": 0.61,
+    "p1": 1.74,
+    "p5": 1.79,
+    "median": 3.6,
+    "frac_below_min_wall": 0.01
+   }
+  }
+ },
+ "interference_mm3": {
+  "P1~P2": 0.0,
+  "P1~P3": 0.0,
+  "P2~P3": 0.0
+ },
+ "min_gap_mm": {
+  "P1~P2": 0.298,
+  "P1~P3": 0.25,
+  "P2~P3": 0.293
+ },
+ "joints": {
+  "front": "vertical drop-in T-hook (P2/P3 -> P1), friction nub",
+  "clearance_per_side_mm": 0.3,
+  "hook_shoulder_bearing_mm": [
+   1.35,
+   1.35
+  ],
+  "nub_engagement_mm": 0.3,
+  "rear": "U-rail on P3, ratchet tooth on a 1.8 mm spring prong of P2 (plan slit, 22 mm)",
+  "rail_clearance_per_side_mm": 0.3,
+  "detent_engagement_mm": 0.7,
+  "prong_deflection_needed_mm": 0.7,
+  "slit_mm": 0.9,
+  "prong_strain_pct": 0.39,
+  "positions": 13,
+  "pitch_mm": 5.0,
+  "rear_stack_mm": 8.7
+ },
+ "features": {
+  "logo_stroke_min_mm": 1.1,
+  "logo_len_mm": 26.0,
+  "logo_cap_mm": 5.85
+ },
+ "fit": {
+  "cornea_to_shield_mm": [
+   16.74,
+   16.74
+  ],
+  "glabella_to_shield_mm": 9.1,
+  "temple_clear_P1_nominal_mm": 4.87,
+  "temple_clear_P1_head540_mm": 8.11,
+  "temple_clear_P1_head600_mm": -1.13,
+  "ear_top_clearance_mm": 13.95,
+  "sizing": [
+   {
+    "head_C": 540,
+    "band_extra_mm": 0.6,
+    "detent_position": 11.88,
+    "in_range": true,
+    "min_band_clear_mm": 0.5
+   },
+   {
+    "head_C": 550,
+    "band_extra_mm": 5.8,
+    "detent_position": 10.83,
+    "in_range": true,
+    "min_band_clear_mm": 0.5
+   },
+   {
+    "head_C": 562.3,
+    "band_extra_mm": 12.4,
+    "detent_position": 9.52,
+    "in_range": true,
+    "min_band_clear_mm": 0.5
+   },
+   {
+    "head_C": 570,
+    "band_extra_mm": 16.6,
+    "detent_position": 8.68,
+    "in_range": true,
+    "min_band_clear_mm": 0.5
+   },
+   {
+    "head_C": 580,
+    "band_extra_mm": 22.1,
+    "detent_position": 7.59,
+    "in_range": true,
+    "min_band_clear_mm": 0.5
+   },
+   {
+    "head_C": 590,
+    "band_extra_mm": 27.6,
+    "detent_position": 6.47,
+    "in_range": true,
+    "min_band_clear_mm": 0.5
+   },
+   {
+    "head_C": 600,
+    "band_extra_mm": 33.2,
+    "detent_position": 5.35,
+    "in_range": true,
+    "min_band_clear_mm": -0.25
+   }
+  ],
+  "adjust": {
+   "positions": 13,
+   "pitch_mm": 5.0,
+   "travel_mm": 60.0,
+   "ring_inner_perimeter_min_mm": 606.7,
+   "ring_inner_perimeter_max_mm": 666.7,
+   "head_circumference_min_setting_mm": 538.9,
+   "head_circumference_max_setting_mm": 646.3
+  }
+ },
+ "gates": {
+  "watertight_single_body": true,
+  "bed_250x210_brim": true,
+  "interference_zero": true,
+  "min_gap_ge_0p25": true,
+  "wall_p5_ge_1p6": true,
+  "overhang_P2_P3_le_5mm2": true,
+  "overhang_P1_le_300mm2_bridges": true,
+  "cornea_ge_12": true,
+  "glabella_ge_4": true,
+  "temples_ge_4": true,
+  "ear_top_ge_8": true,
+  "sizes_540_600_in_range": true,
+  "logo_stroke_ge_0p7": true,
+  "detent_engagement_ge_0p6": true
+ },
+ "pass": true,
+ "voxel_mm": 0.25,
+ "build_s": 43.6
+}
