@@ -78,3 +78,6 @@ hardware/glasses/reference/
 # Sliced printer files (binary, machine-specific): never commit
 *.gcode
 *.bgcode
+
+# Generated 3D frame model for the web viewer (scripts/build-frame-glb.py); binaries stay out of git
+public/models/
