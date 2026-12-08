@@ -88,3 +88,10 @@ jest.mock('expo-video', () => {
 // behaviour: tests see the same "no clip" state on the demo laptop as in CI. Tests that need a clip
 // mock '../services/cv/filmClips' directly (see combineFilm.test.tsx).
 jest.mock('./src/services/cv/filmClips.local', () => ({ LOCAL_FILM_CLIPS: {} }), { virtual: true });
+
+// The generated cue clips (src/services/audio/cueSources.ts -> assets/audio/cues/*.mp3) are preloaded by the app
+// shell, so UI tests would see 13 extra audio players. Keep UI tests hermetic, as for film clips above: they see the
+// caption/speech-only state. cuePlayer.test.ts checks the real generated module with jest.requireActual.
+jest.mock('./src/services/audio/cueSources', () => ({
+  CUE_AUDIO_SOURCES: { captain: {}, drill_sergeant: {}, hype: {} },
+}));

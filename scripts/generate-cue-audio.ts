@@ -40,8 +40,10 @@ async function main(): Promise<number> {
       continue;
     }
     const voiceId = process.env[VOICE_ENV[c.persona]] as string;
+    // 64 kbps: the 39 clips are 1-3 s of speech bundled into the app and committed; 128 kbps doubled the repo/audit size
+    // (1.7 MB) with no audible gain on a phone speaker. The streamed debrief (voice-debrief) stays at 128 kbps.
     const res = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_64`,
       {
         method: 'POST',
         headers: { 'xi-api-key': apiKey, 'content-type': 'application/json', accept: 'audio/mpeg' },

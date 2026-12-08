@@ -5,7 +5,7 @@ import {
   type CuePlayerDeps,
   type CueSourceMap,
 } from '../../../services/audio/cuePlayer';
-import { CUE_AUDIO_SOURCES } from '../../../services/audio/cueSources';
+import { CUE_IDS, CUE_PERSONAS } from '../../../services/audio/cueClips';
 
 const sources: CueSourceMap = {
   captain: { ready_go: 1, halfway: 2 },
@@ -45,8 +45,19 @@ function setup() {
 }
 
 describe('cuePlayer', () => {
-  it('ships empty bundled sources and only accepts module ids', async () => {
-    expect(CUE_AUDIO_SOURCES.captain).toEqual({});
+  it('bundles every planned cue clip as a module id', () => {
+    // jest.setup.js mocks cueSources for hermetic UI tests; this checks the real generated module (and that every
+    // required mp3 exists, or the require throws).
+    const { CUE_AUDIO_SOURCES } = jest.requireActual<typeof import('../../../services/audio/cueSources')>(
+      '../../../services/audio/cueSources',
+    );
+    for (const persona of CUE_PERSONAS) {
+      expect(Object.keys(CUE_AUDIO_SOURCES[persona]).sort()).toEqual([...CUE_IDS].sort());
+      for (const id of CUE_IDS) expect(typeof CUE_AUDIO_SOURCES[persona][id]).toBe('number');
+    }
+  });
+
+  it('only accepts module ids', async () => {
     const { deps } = setup();
     const bad = createCuePlayer({
       sources: {

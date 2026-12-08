@@ -128,7 +128,7 @@
       "name": "planCueClips / renderCueSourcesModule / generate-cue-audio CLI",
       "signature": "// src/services/audio/cueClips.ts\nexport interface CueClipPlan { readonly persona: CoachPersona; readonly id: CueId; readonly text: string; readonly fileName: string } // `${persona}__${id}.mp3`\nexport function planCueClips(): CueClipPlan[];                             // 39 = 3 personas x 13 cues, text from CUE_TEXT\nexport function renderCueSourcesModule(plan: readonly CueClipPlan[]): string; // full source of src/services/audio/cueSources.ts\n// scripts/generate-cue-audio.ts  (run: npx --yes tsx scripts/generate-cue-audio.ts [--dry-run])",
       "pre": "Non-dry run needs ELEVENLABS_API_KEY, ELEVENLABS_VOICE_CAPTAIN, ELEVENLABS_VOICE_DRILL_SERGEANT, ELEVENLABS_VOICE_HYPE in the local shell (never EXPO_PUBLIC_*).",
-      "post": "--dry-run prints 39 lines, makes no network call, writes nothing. Real run writes assets/audio/cues/<fileName> (mp3_44100_128, model eleven_flash_v2_5) and regenerates cueSources.ts; existing files are skipped unless --force.",
+      "post": "--dry-run prints 39 lines, makes no network call, writes nothing. Real run writes assets/audio/cues/<fileName> (mp3_44100_64 since demo-day: bundled clips, half the size; model eleven_flash_v2_5) and regenerates cueSources.ts; existing files are skipped unless --force.",
       "errors": "Missing env var -> exit 2 naming the variable (never its value). Any HTTP error -> exit 1 after listing failed clips; successful clips are kept."
     },
     {
