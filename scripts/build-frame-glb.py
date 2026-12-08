@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build public/models/fieldvzn.glb from the rev-0.5 assembled STLs for the web 3D frame viewer.
+"""Build public/models/fieldvzn-rev05.glb from the rev-0.5 assembled STLs for the web 3D frame viewer.
 
 Usage:
   python scripts/build-frame-glb.py [ASSEMBLY_DIR] [OUT_GLB]
@@ -24,7 +24,7 @@ DEFAULT_ASSEMBLY = (
     Path(__file__).resolve().parent.parent
     / "hardware" / "glasses" / "exports" / "rev-0.5" / "FieldVZN" / "_assembly"
 )
-DEFAULT_OUT = Path(__file__).resolve().parent.parent / "public" / "models" / "fieldvzn.glb"
+DEFAULT_OUT = Path(__file__).resolve().parent.parent / "public" / "models" / "fieldvzn-rev05.glb"
 
 # node name -> (STL file, share of the face budget)
 PARTS = {

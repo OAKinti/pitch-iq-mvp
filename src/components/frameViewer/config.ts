@@ -80,7 +80,8 @@ export const HOTSPOTS: readonly HotspotDef[] = [
   { id: 'pod', label: 'Sensor pod — Concept preview' },
 ];
 
-export const MODEL_URL = '/models/fieldvzn.glb';
+// Versioned name: a CDN keeps a cached miss for a path requested before the file existed.
+export const MODEL_URL = '/models/fieldvzn-rev05.glb';
 
 export function getColorway(id: ColorwayId): Colorway {
   return COLORWAYS.find((c) => c.id === id) ?? COLORWAYS[0]!;
