@@ -1089,8 +1089,8 @@ replaces **P2** (`{sha['P2']}…`) and **P3** (`{sha['P3']}…`), refitted to th
 | Supports | **none** | none | none |
 | Brim | **outer only, 6–8 mm, gap 0–0.1 mm** | outer only, 6 mm, gap 0–0.1 | outer only, 6 mm, gap 0–0.1 |
 | Print bbox (X x Y x Z) | {pp('P1')} | {pp('P2')} | {pp('P3')} |
-| Est. time\* | **~{t['P1']/60:.1f} h** | **~{t['P2']:.0f} min** | **~{t['P3']:.0f} min** |
-| Est. filament\* | {g['P1']:.0f} g | {g['P2']:.0f} g | {g['P3']:.0f} g |
+| Est. time\\* | **~{t['P1']/60:.1f} h** | **~{t['P2']:.0f} min** | **~{t['P3']:.0f} min** |
+| Est. filament\\* | {g['P1']:.0f} g | {g['P2']:.0f} g | {g['P3']:.0f} g |
 
 - **Brim: outer only.** In PrusaSlicer set *Brim type = Outer brim only* — an inner brim fills the receiver pockets, the
   P2 spring slits and the P3 rail. Brim separation gap 0–0.1 mm.
@@ -1100,7 +1100,7 @@ replaces **P2** (`{sha['P2']}…`) and **P3** (`{sha['P3']}…`), refitted to th
   height. The 2.25 mm shield must show 5 perimeters (or 4 + gap fill), with no "gap fill only" gaps or missing walls.
   The receiver-pocket floors near the top of the print must show as *Bridge infill*.
 - Keep the rotation baked into the STLs (they are already turned to fit 250 x 210 with the brim).
-- \*Times and grams are **volume-based estimates, not slicer results**: solid volume / {FLOW:.0f} mm³/s + heat-up and
+- \\*Times and grams are **volume-based estimates, not slicer results**: solid volume / {FLOW:.0f} mm³/s + heat-up and
   brim; PLA 1.24 g/cm³, solid (P1 {P['P1']['volume_mm3']/1000:.1f} cm³, P2 {P['P2']['volume_mm3']/1000:.1f} cm³,
   P3 {P['P3']['volume_mm3']/1000:.1f} cm³). STRUCTURAL on P1 adds roughly 20–30 %; still inside the 3 h budget.
 - Optional lime accent: print P2 in lime PLA. No extra parts.

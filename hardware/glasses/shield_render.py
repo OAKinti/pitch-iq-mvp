@@ -22,9 +22,10 @@ sys.path.insert(0, str(HERE))
 CAPTION = "PitchShield Rev-0.3 - unvalidated display prototype - not eye protection"
 REN = HERE / "renders" / "rev-0.3"
 FN = {"P1": "P1_front.stl", "P2": "P2_back_left.stl", "P3": "P3_back_right.stl"}
-COL = {"P1": "#2B3136", "P2": "#E9EBEC", "P3": "#F2F3F4", "head": "#C9A88A"}
-LIGHT = np.array([0.35, -0.55, 0.75])
+COL = {"P1": "#2a2d32", "P2": "#2a2d32", "P3": "#2a2d32", "head": "#C9A88A"}   # charcoal albedo
+LIGHT = np.array([0.85, 0.45, 0.28])            # raking key light, low and from the front-right
 LIGHT = LIGHT / np.linalg.norm(LIGHT)
+FILL = np.array([-0.8, 0.2, 0.35]) / np.linalg.norm([-0.8, 0.2, 0.35])   # cool fill from the left
 
 
 def light_mesh(m, faces=60_000):
@@ -39,9 +40,12 @@ def light_mesh(m, faces=60_000):
 def add_mesh(ax, m, color, alpha=1.0, view=None):
     tri = m.vertices[m.faces]
     nrm = m.face_normals
-    shade = 0.35 + 0.65 * np.clip(nrm @ LIGHT, 0, 1)
+    key = np.clip(nrm @ LIGHT, 0, 1)
+    fill = np.clip(nrm @ FILL, 0, 1)
     base = np.array(to_rgb(color))
-    fc = np.clip(base[None, :] * shade[:, None] + 0.08 * (1 - base[None, :]) * shade[:, None], 0, 1)
+    shade = 0.45 + 1.25 * key ** 1.4 + 0.55 * fill
+    spec = 0.35 * key ** 24                                       # soft satin highlight along the raking light
+    fc = np.clip(base[None, :] * shade[:, None] + spec[:, None], 0, 1)
     pc = Poly3DCollection(tri, facecolors=np.column_stack([fc, np.full(len(fc), alpha)]), linewidths=0)
     ax.add_collection3d(pc)
 
@@ -92,7 +96,8 @@ def render_all(exp, res=None):
     M = load(exp)
     allv = np.concatenate([m.vertices for m in M.values()])
     lo, hi = allv.min(0), allv.max(0)
-    views = {"hero": (18, -60), "front": (0, 90), "side": (0, 0), "top": (89.9, 90), "back": (8, -90), "iso": (28, 35)}
+    views = {"hero": (12, 58), "front": (0, 90), "side": (0, 0), "left": (0, 180), "top": (89.9, 90),
+             "back": (8, -90), "iso": (28, 35)}
     for name, (el, az) in views.items():
         fig = plt.figure(figsize=(9, 7), dpi=110)
         ax = fig.add_subplot(111, projection="3d")
@@ -104,8 +109,8 @@ def render_all(exp, res=None):
         fig.savefig(REN / f"PitchShield_{name}.png", bbox_inches="tight")
         plt.close(fig)
     # on head: front, side, top
-    C_fit = (res or {}).get("fit", {}).get("adjust", {}).get("head_circumference_min_setting_mm", 540.0)
-    H = light_mesh(head_mesh(C_fit), 6000)          # parts are printed/assembled at the tightest buckle position
+    C_fit = 562.3                                   # design headform; parts are printed at the nominal click 7 (~570)
+    H = light_mesh(head_mesh(C_fit), 6000)
     E = ears()
     fig = plt.figure(figsize=(16, 6), dpi=100)
     for i, (t, (el, az)) in enumerate((("front", (0, 90)), ("side (right)", (0, 0)), ("top", (89.9, 90)))):
@@ -119,8 +124,9 @@ def render_all(exp, res=None):
         ax.set_title(t)
     fit = (res or {}).get("fit", {})
     if fit:
-        fig.text(0.5, 0.06, f"headform shown: {C_fit:.0f} mm brow circumference (matches the as-printed, tightest buckle "
-                 f"position); larger heads: loosen the buckle", ha="center", fontsize=9)
+        fig.text(0.5, 0.06, f"design headform {C_fit:.0f} mm brow circumference; parts at the as-printed nominal buckle "
+                 f"position (click {fit['adjust'].get('printed_position', '?')}, ~570 mm); band clearance "
+                 f"{fit.get('band_clear_562_nominal_mm', '?')} mm", ha="center", fontsize=9)
         fig.text(0.5, 0.02, f"cornea {fit['cornea_to_shield_mm']} mm | glabella {fit['glabella_to_shield_mm']} mm | "
                  f"temples {fit['temple_clear_P1_nominal_mm']} mm | ear-top +{fit['ear_top_clearance_mm']} mm | "
                  f"heads {fit['adjust']['head_circumference_min_setting_mm']:.0f}-"
@@ -135,7 +141,7 @@ def render_all(exp, res=None):
             p = Path(exp) / ("FAILED_" + FN[k])
         m = light_mesh(trimesh.load(p), 50_000)
         ax = fig.add_subplot(1, 3, i + 1, projection="3d")
-        add_mesh(ax, m, COL[k] if k == "P1" else "#9AA3A8")
+        add_mesh(ax, m, COL[k])
         bx, by = 125, 105
         xs, ys = [-bx, bx, bx, -bx, -bx], [-by, -by, by, by, -by]
         ax.plot(xs, ys, [0] * 5, color="#1E88E5", lw=1.2)

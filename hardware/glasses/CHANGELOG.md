@@ -3,6 +3,24 @@
 Unvalidated display prototype — NOT eye protection (not tested to ASTM F803 / F3164).
 
 
+## Rev-0.3b — PitchShield P2/P3 refit to the frozen P1 (2026-12-07)
+
+**P1 is frozen.** It is already printing, and `P1_front.stl` is byte-identical (sha256 `dad50bf1…`). `shield.py` now
+loads that file and never rewrites it (`FREEZE_P1`). Only P2 and P3 changed:
+- Every gate now runs on the **exported STL files**. Each file must hold exactly 1 watertight body
+  (`export_clean` drops the zero-volume slivers that only appear on STL reload).
+- P2 rear tongue: 1.6 mm prongs either side of a 1.45 mm spring slit, with no chamfer inside the slit. Bed contact is
+  1.4 mm. Tooth engagement is 0.7 mm with 0.75 mm slit margin.
+- P2/P3 back band rebuilt as concentric arcs centred on the nominal click 7 (~570 mm). It clears the 562 mm headform by
+  3.6 mm at nominal.
+- Release windows are 3.1 mm wide with a 0.6 mm chamfer on the outer edge.
+- The front hook nub interferes 0.45 mm with the existing P1 pocket wall. It sits on a sprung lamella (1.6 mm, 0.6 mm
+  slit).
+- PRINT_ORDER: STRUCTURAL profile for P1, SPEED for P2/P3, outer brim only, a P1 thin-wall preview check, and the
+  600 mm head limitation (the P1 arms flex about 1 mm).
+- Renders: front 3/4 hero, charcoal `#2a2d32` with raking light, a new left view, and on_head at nominal on the 562 mm
+  headform.
+
 ## Rev-0.3 — "PitchShield" (2026-12-07, demo-day print, 3 printers)
 
 **Brief:** `.agenticverse/briefs/HW-V2.brief.md` + owner whiteboard / cardboard prototype photos, then the coordinator's
